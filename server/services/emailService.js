@@ -1,4 +1,5 @@
 const nodemailer = require('nodemailer');
+const logger = require('../config/logger');
 
 let transporter = null;
 
@@ -6,7 +7,7 @@ const getTransporter = () => {
   if (transporter) return transporter;
 
   if (!process.env.SMTP_HOST || !process.env.SMTP_USER || !process.env.SMTP_PASS) {
-    console.warn('SMTP credentials not configured; email notifications disabled.');
+    logger.warn('SMTP credentials not configured; email notifications disabled.');
     return null;
   }
 
@@ -114,7 +115,7 @@ Thank you for helping improve your city.
     });
     return { success: true, messageId: info.messageId };
   } catch (err) {
-    console.error('Email send error:', err.message);
+    logger.error({ err }, 'Email send error');
     return { success: false, error: err.message };
   }
 };

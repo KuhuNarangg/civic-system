@@ -2,11 +2,14 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
+const pinoHttp = require('pino-http');
 const dotenv = require('dotenv');
 
 dotenv.config();
 
 const connectDB = require('./config/db');
+const logger = require('./config/logger');
+const { notFound, errorHandler } = require('./middleware/errorHandler');
 const authRoutes = require('./routes/auth');
 const complaintRoutes = require('./routes/complaints');
 const adminRoutes = require('./routes/admin');
@@ -19,7 +22,10 @@ app.set('trust proxy', 1);
 
 // Connect to MongoDB. The admin account is created only via the explicit
 // `npm run seed` command — never automatically on startup.
-connectDB().catch((err) => console.error('Startup error:', err));
+connectDB().catch((err) => logger.error({ err }, 'Startup error'));
+
+// Structured request logging
+app.use(pinoHttp({ logger }));
 
 // Security headers
 app.use(helmet());
@@ -30,9 +36,7 @@ app.use(helmet());
 //  - The deployed Vercel frontend(s) below (DEFAULT_ALLOWED_ORIGINS)
 //  - Whatever you set as CLIENT_URL in .env (comma-separated for multiple)
 //  - Any *.vercel.app preview deployment of this project
-const DEFAULT_ALLOWED_ORIGINS = [
-  'https://civic-system-xi.vercel.app'
-];
+const DEFAULT_ALLOWED_ORIGINS = ['https://civic-system-xi.vercel.app'];
 
 const envOrigins = (process.env.CLIENT_URL || '')
   .split(',')
@@ -63,7 +67,7 @@ app.use(
         return callback(null, true);
       }
 
-      console.warn(`CORS blocked for origin: ${origin}`);
+      logger.warn({ origin }, 'CORS blocked');
       return callback(new Error(`CORS blocked for origin: ${origin}`));
     },
     credentials: true
@@ -92,26 +96,11 @@ app.use('/api/auth', authRoutes);
 app.use('/api/complaints', complaintRoutes);
 app.use('/api/admin', adminRoutes);
 
-// 404 handler
-app.use((req, res) => {
-  res.status(404).json({ error: 'Route not found' });
-});
-
-// Global error handler
-app.use((err, req, res, next) => {
-  console.error('Error:', err);
-  if (err.name === 'ValidationError') {
-    return res.status(400).json({ error: err.message });
-  }
-  if (err.name === 'CastError') {
-    return res.status(400).json({ error: 'Invalid ID format' });
-  }
-  res.status(err.status || 500).json({
-    error: err.message || 'Internal server error'
-  });
-});
+// 404 + centralised error handler (must be last)
+app.use(notFound);
+app.use(errorHandler);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+  logger.info(`Server running on port ${PORT}`);
 });

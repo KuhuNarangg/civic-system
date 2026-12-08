@@ -3,6 +3,8 @@
  * NOTE: Nominatim requests must include a User-Agent identifying the application.
  */
 
+const logger = require('../config/logger');
+
 const reverseGeocode = async (lat, lng) => {
   try {
     const url = `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&addressdetails=1`;
@@ -14,14 +16,14 @@ const reverseGeocode = async (lat, lng) => {
     });
 
     if (!res.ok) {
-      console.warn('Nominatim non-OK response:', res.status);
+      logger.warn({ status: res.status }, 'Nominatim non-OK response');
       return '';
     }
 
     const data = await res.json();
     return data && data.display_name ? data.display_name : '';
   } catch (err) {
-    console.error('Reverse geocode error:', err.message);
+    logger.error({ err }, 'Reverse geocode error');
     return '';
   }
 };

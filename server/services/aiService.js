@@ -8,6 +8,8 @@
  * Override via env var GEMINI_MODEL if needed.
  */
 
+const logger = require('../config/logger');
+
 const VALID_CATEGORIES = ['pothole', 'garbage', 'water_leak', 'streetlight', 'other'];
 
 const classifyComplaint = async (title, description) => {
@@ -20,7 +22,7 @@ const classifyComplaint = async (title, description) => {
   };
 
   if (!process.env.GEMINI_API_KEY) {
-    console.warn('GEMINI_API_KEY is not set; skipping AI classification');
+    logger.warn('GEMINI_API_KEY is not set; skipping AI classification');
     return fallback;
   }
 
@@ -56,7 +58,7 @@ Respond with exactly this JSON structure:
 
     if (!response.ok) {
       const errText = await response.text();
-      console.error('Gemini API non-OK status:', response.status, errText);
+      logger.error({ status: response.status, body: errText }, 'Gemini API non-OK status');
       return fallback;
     }
 
@@ -91,7 +93,7 @@ Respond with exactly this JSON structure:
         try {
           parsed = JSON.parse(match[0]);
         } catch (innerErr) {
-          console.error('Could not parse Gemini AI response JSON:', cleaned);
+          logger.error({ response: cleaned }, 'Could not parse Gemini AI response JSON');
           return fallback;
         }
       } else {
@@ -111,7 +113,7 @@ Respond with exactly this JSON structure:
       priorityNote: typeof parsed.priorityNote === 'string' ? parsed.priorityNote : ''
     };
   } catch (err) {
-    console.error('AI classification error:', err.message);
+    logger.error({ err }, 'AI classification error');
     return fallback;
   }
 };

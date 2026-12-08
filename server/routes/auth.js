@@ -1,6 +1,8 @@
 const express = require('express');
 const User = require('../models/User');
 const auth = require('../middleware/auth');
+const validate = require('../middleware/validate');
+const { register: registerSchema, login: loginSchema } = require('../validators');
 const { authLimiter } = require('../middleware/rateLimiter');
 const {
   REFRESH_COOKIE_NAME,
@@ -38,16 +40,9 @@ const clearRefreshCookie = (res) => {
 };
 
 // POST /api/auth/register
-router.post('/register', authLimiter, async (req, res, next) => {
+router.post('/register', authLimiter, validate({ body: registerSchema }), async (req, res, next) => {
   try {
     const { name, email, password, role } = req.body;
-
-    if (!name || !email || !password) {
-      return res.status(400).json({ error: 'Name, email and password are required' });
-    }
-    if (password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters' });
-    }
 
     const existing = await User.findOne({ email: email.toLowerCase() });
     if (existing) {
@@ -75,12 +70,9 @@ router.post('/register', authLimiter, async (req, res, next) => {
 });
 
 // POST /api/auth/login
-router.post('/login', authLimiter, async (req, res, next) => {
+router.post('/login', authLimiter, validate({ body: loginSchema }), async (req, res, next) => {
   try {
     const { email, password } = req.body;
-    if (!email || !password) {
-      return res.status(400).json({ error: 'Email and password are required' });
-    }
 
     const user = await User.findOne({ email: email.toLowerCase() }).select('+password');
     if (!user) {

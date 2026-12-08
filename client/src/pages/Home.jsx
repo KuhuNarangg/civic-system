@@ -62,7 +62,8 @@ const Home = () => {
     const fetchComplaints = async () => {
       setLoading(true);
       try {
-        const params = {};
+        // The map shows every matching marker, so request the full page size.
+        const params = { limit: 500 };
         if (filters.category !== 'all') params.category = filters.category;
         if (filters.status !== 'all') params.status = filters.status;
         const { data } = await api.get('/complaints', { params });

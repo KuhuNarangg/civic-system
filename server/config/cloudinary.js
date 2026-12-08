@@ -1,5 +1,4 @@
 const cloudinary = require('cloudinary').v2;
-const { CloudinaryStorage } = require('multer-storage-cloudinary');
 const multer = require('multer');
 
 cloudinary.config({
@@ -8,17 +7,11 @@ cloudinary.config({
   api_secret: process.env.CLOUDINARY_API_SECRET
 });
 
-const storage = new CloudinaryStorage({
-  cloudinary: cloudinary,
-  params: {
-    folder: 'civic-reporter',
-    allowed_formats: ['jpg', 'jpeg', 'png', 'webp'],
-    transformation: [{ width: 1200, height: 1200, crop: 'limit', quality: 'auto' }]
-  }
-});
-
+// In-memory storage: multer only parses the multipart body and keeps the file
+// in a buffer. Nothing is sent to Cloudinary until uploadImage() is called,
+// which lets us validate the request body FIRST and avoid orphaned uploads.
 const upload = multer({
-  storage: storage,
+  storage: multer.memoryStorage(),
   limits: {
     fileSize: 5 * 1024 * 1024 // 5MB max
   },
@@ -31,4 +24,26 @@ const upload = multer({
   }
 });
 
-module.exports = { cloudinary, upload };
+/**
+ * Upload an image buffer to Cloudinary and resolve with its secure URL.
+ * Call this only after the rest of the request has been validated.
+ *
+ * @param {Buffer} buffer
+ * @returns {Promise<string>} secure_url
+ */
+const uploadImage = (buffer) =>
+  new Promise((resolve, reject) => {
+    const stream = cloudinary.uploader.upload_stream(
+      {
+        folder: 'civic-reporter',
+        transformation: [{ width: 1200, height: 1200, crop: 'limit', quality: 'auto' }]
+      },
+      (err, result) => {
+        if (err) return reject(err);
+        resolve(result.secure_url);
+      }
+    );
+    stream.end(buffer);
+  });
+
+module.exports = { cloudinary, upload, uploadImage };
