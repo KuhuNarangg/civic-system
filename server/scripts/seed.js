@@ -1,17 +1,18 @@
 /**
  * Standalone admin seed script.
  *
- * Run with:  node scripts/seed.js
+ * Run with:  npm run seed   (from the server/ folder)
+ *            node scripts/seed.js
  *
- * Useful when:
- *   - You want to re-create the admin without restarting the full server
- *   - You're debugging login and want to verify the admin exists in DB
- *   - You're running this in CI/CD before deployment
+ * Credentials come exclusively from environment variables — there are no
+ * defaults. The script refuses to run without SEED_ADMIN_PASSWORD:
  *
- * Credentials come from these env vars (with defaults):
- *   SEED_ADMIN_EMAIL     (default: admin@civic.gov.in)
- *   SEED_ADMIN_PASSWORD  (default: Admin@1234)
- *   SEED_ADMIN_NAME      (default: Ward Admin)
+ *   SEED_ADMIN_EMAIL     (required)
+ *   SEED_ADMIN_PASSWORD  (required)
+ *   SEED_ADMIN_NAME      (optional, defaults to 'Admin')
+ *
+ * Example:
+ *   SEED_ADMIN_EMAIL=you@example.com SEED_ADMIN_PASSWORD='<strong>' npm run seed
  */
 
 const path = require('path');
@@ -21,12 +22,17 @@ const dotenv = require('dotenv');
 dotenv.config({ path: path.resolve(__dirname, '..', '.env') });
 
 const mongoose = require('mongoose');
-const User = require('../models/User');
 const seedAdmin = require('../utils/seedAdmin');
 
 const run = async () => {
   if (!process.env.MONGO_URI) {
     console.error('✗ MONGO_URI is not set in server/.env');
+    process.exit(1);
+  }
+  if (!process.env.SEED_ADMIN_PASSWORD) {
+    console.error('✗ SEED_ADMIN_PASSWORD is not set. Refusing to seed with a default password.');
+    console.error('  Example:');
+    console.error("    SEED_ADMIN_EMAIL=you@example.com SEED_ADMIN_PASSWORD='<strong>' npm run seed");
     process.exit(1);
   }
 
@@ -35,27 +41,25 @@ const run = async () => {
     await mongoose.connect(process.env.MONGO_URI);
     console.log('✓ Connected');
 
-    await seedAdmin();
+    const result = await seedAdmin();
 
-    // Print the admin record so you can confirm it's there
-    const adminEmail = (process.env.SEED_ADMIN_EMAIL || 'admin@civic.gov.in').toLowerCase();
-    const admin = await User.findOne({ email: adminEmail });
-    if (admin) {
-      console.log('\nAdmin record in DB:');
-      console.log({
-        id: admin._id.toString(),
-        name: admin.name,
-        email: admin.email,
-        role: admin.role,
-        createdAt: admin.createdAt
-      });
+    if (result.created) {
+      console.log(`✓ Admin created: ${result.email}`);
+      console.log('  → Login at /login with the password you provided, then change it.');
+    } else {
+      console.log(`• A user with ${result.email} already exists — left unchanged.`);
+      console.log('  (Existing accounts are never auto-promoted to admin.)');
     }
 
     await mongoose.disconnect();
-    console.log('\nDone. You can now login at /login');
     process.exit(0);
   } catch (err) {
     console.error('✗ Seed failed:', err.message);
+    try {
+      await mongoose.disconnect();
+    } catch {
+      // ignore
+    }
     process.exit(1);
   }
 };

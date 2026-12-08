@@ -108,17 +108,19 @@ router.post('/', auth, complaintLimiter, upload.single('image'), async (req, res
         complaint.parentComplaintId = nearby._id;
         await complaint.save();
 
-        nearby.upvotes = (nearby.upvotes || 0) + 1;
-        await nearby.save();
+        // The duplicate's reporter becomes a supporter of the parent issue.
+        // Keep upvotes and upvotedBy consistent: add the reporter (idempotent)
+        // and set the count to the array length in a single atomic update.
+        await Complaint.updateOne({ _id: nearby._id }, [
+          { $set: { upvotedBy: { $setUnion: ['$upvotedBy', [req.userId]] } } },
+          { $set: { upvotes: { $size: '$upvotedBy' } } }
+        ]);
       }
     } catch (dupErr) {
       console.error('Duplicate detection error:', dupErr.message);
     }
 
-    const populated = await Complaint.findById(complaint._id).populate(
-      'reportedBy',
-      'name email'
-    );
+    const populated = await Complaint.findById(complaint._id).populate('reportedBy', 'name');
 
     res.status(201).json({ complaint: populated });
   } catch (err) {
@@ -170,8 +172,9 @@ router.get('/:id', async (req, res) => {
       return res.status(400).json({ error: 'Invalid complaint ID' });
     }
 
+    // Public endpoint: expose the reporter's name only, never their email.
     const complaint = await Complaint.findById(req.params.id)
-      .populate('reportedBy', 'name email')
+      .populate('reportedBy', 'name')
       .populate('parentComplaintId', 'title status');
 
     if (!complaint) {
@@ -185,37 +188,40 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-// PATCH /api/complaints/:id/upvote - toggle upvote
-router.patch('/:id/upvote', auth, async (req, res) => {
+// PATCH /api/complaints/:id/upvote - toggle upvote (atomic)
+router.patch('/:id/upvote', auth, async (req, res, next) => {
   try {
     if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
       return res.status(400).json({ error: 'Invalid complaint ID' });
     }
 
-    const complaint = await Complaint.findById(req.params.id);
-    if (!complaint) {
-      return res.status(404).json({ error: 'Complaint not found' });
+    const id = req.params.id;
+    const userId = req.userId;
+
+    // Toggle atomically with conditional $pull/$addToSet + $inc so concurrent
+    // requests can't double-count or drift upvotes out of sync with upvotedBy.
+    const removed = await Complaint.findOneAndUpdate(
+      { _id: id, upvotedBy: userId },
+      { $pull: { upvotedBy: userId }, $inc: { upvotes: -1 } },
+      { new: true }
+    );
+    if (removed) {
+      return res.json({ upvoted: false, upvotes: Math.max(0, removed.upvotes) });
     }
 
-    const userId = req.userId.toString();
-    const idx = complaint.upvotedBy.findIndex((u) => u.toString() === userId);
-
-    let upvoted;
-    if (idx >= 0) {
-      complaint.upvotedBy.splice(idx, 1);
-      complaint.upvotes = Math.max(0, complaint.upvotes - 1);
-      upvoted = false;
-    } else {
-      complaint.upvotedBy.push(req.userId);
-      complaint.upvotes = (complaint.upvotes || 0) + 1;
-      upvoted = true;
+    const added = await Complaint.findOneAndUpdate(
+      { _id: id, upvotedBy: { $ne: userId } },
+      { $addToSet: { upvotedBy: userId }, $inc: { upvotes: 1 } },
+      { new: true }
+    );
+    if (added) {
+      return res.json({ upvoted: true, upvotes: added.upvotes });
     }
 
-    await complaint.save();
-    res.json({ upvoted, upvotes: complaint.upvotes });
+    // Neither branch matched → the complaint does not exist.
+    return res.status(404).json({ error: 'Complaint not found' });
   } catch (err) {
-    console.error('Upvote error:', err);
-    res.status(500).json({ error: 'Failed to upvote' });
+    next(err);
   }
 });
 

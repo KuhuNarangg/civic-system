@@ -1,12 +1,12 @@
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const cookieParser = require('cookie-parser');
 const dotenv = require('dotenv');
-const path = require('path');
 
 dotenv.config();
 
 const connectDB = require('./config/db');
-const seedAdmin = require('./utils/seedAdmin');
 const authRoutes = require('./routes/auth');
 const complaintRoutes = require('./routes/complaints');
 const adminRoutes = require('./routes/admin');
@@ -17,10 +17,12 @@ const app = express();
 // when running behind a proxy (Render, Vercel, Nginx, etc.)
 app.set('trust proxy', 1);
 
-// Connect to MongoDB, then seed default admin
-connectDB()
-  .then(() => seedAdmin())
-  .catch((err) => console.error('Startup error:', err));
+// Connect to MongoDB. The admin account is created only via the explicit
+// `npm run seed` command — never automatically on startup.
+connectDB().catch((err) => console.error('Startup error:', err));
+
+// Security headers
+app.use(helmet());
 
 // Middleware
 // Allow:
@@ -69,6 +71,7 @@ app.use(
 );
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+app.use(cookieParser());
 
 // Health check
 app.get('/', (req, res) => {

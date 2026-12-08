@@ -189,9 +189,16 @@ router.patch('/complaints/:id/duplicate', async (req, res) => {
 
     complaint.isDuplicate = true;
     complaint.parentComplaintId = parent._id;
-    parent.upvotes = (parent.upvotes || 0) + 1;
 
-    await Promise.all([complaint.save(), parent.save()]);
+    // Count the duplicate's reporter as a supporter of the parent, keeping
+    // upvotes and upvotedBy consistent (idempotent, atomic).
+    await Promise.all([
+      complaint.save(),
+      Complaint.updateOne({ _id: parent._id }, [
+        { $set: { upvotedBy: { $setUnion: ['$upvotedBy', [complaint.reportedBy]] } } },
+        { $set: { upvotes: { $size: '$upvotedBy' } } }
+      ])
+    ]);
 
     res.json({ complaint });
   } catch (err) {

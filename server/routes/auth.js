@@ -1,16 +1,44 @@
 const express = require('express');
-const jwt = require('jsonwebtoken');
 const User = require('../models/User');
 const auth = require('../middleware/auth');
 const { authLimiter } = require('../middleware/rateLimiter');
+const {
+  REFRESH_COOKIE_NAME,
+  signAccessToken,
+  generateRefreshToken,
+  verifyRefreshToken,
+  hashToken,
+  refreshCookieOptions
+} = require('../utils/tokens');
 
 const router = express.Router();
 
-const generateToken = (userId) =>
-  jwt.sign({ id: userId }, process.env.JWT_SECRET, { expiresIn: '30d' });
+const publicUser = (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  role: user.role,
+  complaintsCount: user.complaintsCount
+});
+
+// Issue an access token and set a fresh rotating refresh-token cookie.
+const issueSession = async (res, user) => {
+  const now = new Date();
+  const { token: refreshToken, tokenHash, expiresAt } = generateRefreshToken(user._id);
+  // Drop expired tokens, then store the new one's hash (raw token is never stored).
+  await User.updateOne({ _id: user._id }, { $pull: { refreshTokens: { expiresAt: { $lte: now } } } });
+  await User.updateOne({ _id: user._id }, { $push: { refreshTokens: { tokenHash, expiresAt } } });
+  res.cookie(REFRESH_COOKIE_NAME, refreshToken, refreshCookieOptions());
+  return signAccessToken(user._id);
+};
+
+const clearRefreshCookie = (res) => {
+  const opts = refreshCookieOptions();
+  res.clearCookie(REFRESH_COOKIE_NAME, { httpOnly: opts.httpOnly, secure: opts.secure, sameSite: opts.sameSite, path: opts.path });
+};
 
 // POST /api/auth/register
-router.post('/register', authLimiter, async (req, res) => {
+router.post('/register', authLimiter, async (req, res, next) => {
   try {
     const { name, email, password, role } = req.body;
 
@@ -39,25 +67,15 @@ router.post('/register', authLimiter, async (req, res) => {
       role: assignedRole
     });
 
-    const token = generateToken(user._id);
-    res.status(201).json({
-      token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        complaintsCount: user.complaintsCount
-      }
-    });
+    const token = await issueSession(res, user);
+    res.status(201).json({ token, user: publicUser(user) });
   } catch (err) {
-    console.error('Register error:', err);
-    res.status(500).json({ error: err.message || 'Registration failed' });
+    next(err);
   }
 });
 
 // POST /api/auth/login
-router.post('/login', authLimiter, async (req, res) => {
+router.post('/login', authLimiter, async (req, res, next) => {
   try {
     const { email, password } = req.body;
     if (!email || !password) {
@@ -74,20 +92,82 @@ router.post('/login', authLimiter, async (req, res) => {
       return res.status(401).json({ error: 'Invalid email or password' });
     }
 
-    const token = generateToken(user._id);
-    res.json({
-      token,
-      user: {
-        id: user._id,
-        name: user.name,
-        email: user.email,
-        role: user.role,
-        complaintsCount: user.complaintsCount
-      }
-    });
+    const token = await issueSession(res, user);
+    res.json({ token, user: publicUser(user) });
   } catch (err) {
-    console.error('Login error:', err);
-    res.status(500).json({ error: 'Login failed' });
+    next(err);
+  }
+});
+
+// POST /api/auth/refresh - rotate refresh token, issue a new access token
+router.post('/refresh', async (req, res, next) => {
+  try {
+    const presented = req.cookies ? req.cookies[REFRESH_COOKIE_NAME] : null;
+    if (!presented) {
+      return res.status(401).json({ error: 'No refresh token provided' });
+    }
+
+    let decoded;
+    try {
+      decoded = verifyRefreshToken(presented);
+    } catch {
+      clearRefreshCookie(res);
+      return res.status(401).json({ error: 'Invalid or expired refresh token' });
+    }
+
+    const user = await User.findById(decoded.id).select('+refreshTokens');
+    if (!user) {
+      clearRefreshCookie(res);
+      return res.status(401).json({ error: 'User not found' });
+    }
+
+    const presentedHash = hashToken(presented);
+    const stored = user.refreshTokens.find((t) => t.tokenHash === presentedHash);
+
+    if (!stored) {
+      // Token has a valid signature but is not in the active set — it was
+      // already rotated away. Treat as reuse and revoke the whole family.
+      await User.updateOne({ _id: user._id }, { $set: { refreshTokens: [] } });
+      clearRefreshCookie(res);
+      return res.status(401).json({ error: 'Refresh token reuse detected' });
+    }
+
+    // Rotate: remove the presented token (and any expired ones), add a new one.
+    const now = new Date();
+    const next = generateRefreshToken(user._id);
+    await User.updateOne({ _id: user._id }, { $pull: { refreshTokens: { tokenHash: presentedHash } } });
+    await User.updateOne({ _id: user._id }, { $pull: { refreshTokens: { expiresAt: { $lte: now } } } });
+    await User.updateOne(
+      { _id: user._id },
+      { $push: { refreshTokens: { tokenHash: next.tokenHash, expiresAt: next.expiresAt } } }
+    );
+
+    res.cookie(REFRESH_COOKIE_NAME, next.token, refreshCookieOptions());
+    res.json({ token: signAccessToken(user._id), user: publicUser(user) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/auth/logout - revoke the presented refresh token and clear the cookie
+router.post('/logout', async (req, res, next) => {
+  try {
+    const presented = req.cookies ? req.cookies[REFRESH_COOKIE_NAME] : null;
+    if (presented) {
+      try {
+        const decoded = verifyRefreshToken(presented);
+        await User.updateOne(
+          { _id: decoded.id },
+          { $pull: { refreshTokens: { tokenHash: hashToken(presented) } } }
+        );
+      } catch {
+        // Invalid token — nothing to revoke, just clear the cookie below.
+      }
+    }
+    clearRefreshCookie(res);
+    res.json({ success: true });
+  } catch (err) {
+    next(err);
   }
 });
 

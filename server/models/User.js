@@ -32,6 +32,19 @@ const userSchema = new mongoose.Schema(
     complaintsCount: {
       type: Number,
       default: 0
+    },
+    // Hashes of currently-valid refresh tokens (rotating). Never store the
+    // raw token. Each entry is invalidated on rotation or logout.
+    refreshTokens: {
+      type: [
+        {
+          _id: false,
+          tokenHash: { type: String, required: true },
+          expiresAt: { type: Date, required: true }
+        }
+      ],
+      default: [],
+      select: false
     }
   },
   {
@@ -56,10 +69,11 @@ userSchema.methods.comparePassword = async function (candidate) {
   return bcrypt.compare(candidate, this.password);
 };
 
-// Strip password when serializing to JSON
+// Strip sensitive fields when serializing to JSON
 userSchema.methods.toJSON = function () {
   const obj = this.toObject();
   delete obj.password;
+  delete obj.refreshTokens;
   return obj;
 };
 

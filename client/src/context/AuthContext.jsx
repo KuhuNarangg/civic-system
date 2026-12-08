@@ -52,6 +52,8 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const logout = useCallback(() => {
+    // Revoke the refresh token server-side; ignore network errors on logout.
+    api.post('/auth/logout').catch(() => {});
     localStorage.removeItem('cr_token');
     localStorage.removeItem('cr_user');
     setUser(null);
