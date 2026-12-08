@@ -6,7 +6,36 @@
   "type": "commonjs",
   "scripts": {
     "start": "node server.js",
-    "dev": "nodemon server.js"
+    "dev": "nodemon server.js",
+    "seed": "node scripts/seed.js",
+    "test": "jest --runInBand --coverage",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "setupFilesAfterEnv": [
+      "<rootDir>/tests/jest.setup.js"
+    ],
+    "testTimeout": 30000,
+    "collectCoverageFrom": [
+      "routes/**/*.js",
+      "middleware/**/*.js",
+      "validators/**/*.js",
+      "utils/**/*.js",
+      "config/logger.js",
+      "models/**/*.js",
+      "app.js"
+    ],
+    "coverageThreshold": {
+      "global": {
+        "statements": 70,
+        "lines": 70,
+        "functions": 70,
+        "branches": 50
+      }
+    }
   },
   "dependencies": {
     "bcryptjs": "^2.4.3",
@@ -26,7 +55,14 @@
     "zod": "^3.25.76"
   },
   "devDependencies": {
+    "eslint": "^8.57.1",
+    "eslint-config-prettier": "^9.1.2",
+    "eslint-plugin-prettier": "^5.5.7",
+    "jest": "^29.7.0",
+    "mongodb-memory-server": "^10.4.3",
     "nodemon": "^3.0.2",
-    "pino-pretty": "^11.3.0"
+    "pino-pretty": "^11.3.0",
+    "prettier": "^3.10.2",
+    "supertest": "^7.3.2"
   }
 }
