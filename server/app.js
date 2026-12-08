@@ -9,6 +9,7 @@ const { notFound, errorHandler } = require('./middleware/errorHandler');
 const authRoutes = require('./routes/auth');
 const complaintRoutes = require('./routes/complaints');
 const adminRoutes = require('./routes/admin');
+const { swaggerUi, swaggerSpec } = require('./config/swagger');
 
 const app = express();
 
@@ -19,8 +20,21 @@ app.set('trust proxy', 1);
 // Structured request logging (silent under NODE_ENV=test)
 app.use(pinoHttp({ logger }));
 
-// Security headers
-app.use(helmet());
+// Security headers. The CSP is relaxed just enough for the Swagger UI at
+// /api/docs (which uses inline init script/styles) to render.
+app.use(
+  helmet({
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'"],
+        styleSrc: ["'self'", "'unsafe-inline'", 'https:'],
+        imgSrc: ["'self'", 'data:', 'https:'],
+        connectSrc: ["'self'"]
+      }
+    }
+  })
+);
 
 // CORS
 // Allow:
@@ -82,6 +96,10 @@ app.get('/', (req, res) => {
 app.get('/api/health', (req, res) => {
   res.json({ status: 'healthy', uptime: process.uptime() });
 });
+
+// Interactive API docs
+app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+app.get('/api/docs.json', (req, res) => res.json(swaggerSpec));
 
 // Routes
 app.use('/api/auth', authRoutes);
