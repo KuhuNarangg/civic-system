@@ -9,8 +9,10 @@ const { upload, uploadImage } = require('../config/cloudinary');
 const { classifyComplaint } = require('../services/aiService');
 const { reverseGeocode } = require('../services/geocodeService');
 const { routeComplaint } = require('../services/routingService');
+const { assertTransition } = require('../services/stateMachine');
+const { writeAudit } = require('../services/auditService');
 const logger = require('../config/logger');
-const { createComplaint, listComplaintsQuery } = require('../validators');
+const { createComplaint, listComplaintsQuery, idParams, verifyComplaint } = require('../validators');
 
 const router = express.Router();
 
@@ -236,5 +238,52 @@ router.patch('/:id/upvote', auth, async (req, res, next) => {
     next(err);
   }
 });
+
+// POST /api/complaints/:id/verify - reporter confirms or reopens a resolution
+router.post(
+  '/:id/verify',
+  auth,
+  validate({ params: idParams, body: verifyComplaint }),
+  async (req, res, next) => {
+    try {
+      const { action, note } = req.body;
+
+      const complaint = await Complaint.findById(req.params.id);
+      if (!complaint) return res.status(404).json({ error: 'Complaint not found' });
+
+      // Only the reporter can verify their own complaint.
+      if (String(complaint.reportedBy) !== String(req.userId)) {
+        return res.status(403).json({ error: 'Only the reporter can verify this complaint' });
+      }
+
+      const from = complaint.status;
+      const to = action === 'confirm' ? 'resolved' : 'reopened';
+      assertTransition({ role: 'citizen', from, to, isOwner: true });
+
+      complaint.status = to;
+      complaint.verificationDueAt = null;
+      complaint.statusHistory.push({
+        status: to,
+        changedAt: new Date(),
+        note: note || (action === 'confirm' ? 'Citizen confirmed resolution' : 'Citizen reopened'),
+        changedBy: req.userId
+      });
+      await complaint.save();
+
+      await writeAudit({
+        action: 'citizen_verify',
+        actor: req.userId,
+        complaint: complaint._id,
+        fromStatus: from,
+        toStatus: to,
+        note
+      });
+
+      res.json({ complaint });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 module.exports = router;

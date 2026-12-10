@@ -8,6 +8,7 @@ const logger = require('./config/logger');
 const { notFound, errorHandler } = require('./middleware/errorHandler');
 const authRoutes = require('./routes/auth');
 const complaintRoutes = require('./routes/complaints');
+const officerRoutes = require('./routes/officer');
 const adminRoutes = require('./routes/admin');
 const { swaggerUi, swaggerSpec } = require('./config/swagger');
 
@@ -104,6 +105,7 @@ app.get('/api/docs.json', (req, res) => res.json(swaggerSpec));
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/complaints', complaintRoutes);
+app.use('/api/officer', officerRoutes);
 app.use('/api/admin', adminRoutes);
 
 // 404 + centralised error handler (must be last)

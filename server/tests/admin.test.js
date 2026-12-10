@@ -174,4 +174,66 @@ describe('Admin routes (RBAC)', () => {
       expect(res.text.split('\n').length).toBeGreaterThan(1);
     });
   });
+
+  describe('Super-Admin configuration', () => {
+    it('creates and lists wards and departments', async () => {
+      const admin = await makeAdmin();
+
+      const ward = await request(app)
+        .post('/api/admin/wards')
+        .set('Authorization', authHeader(admin))
+        .send({
+          name: 'Ward X',
+          code: 'WX',
+          city: 'Bengaluru',
+          boundary: {
+            type: 'Polygon',
+            coordinates: [[[77.5, 12.9], [77.6, 12.9], [77.6, 13.0], [77.5, 13.0], [77.5, 12.9]]]
+          }
+        });
+      expect(ward.status).toBe(201);
+
+      const dept = await request(app)
+        .post('/api/admin/departments')
+        .set('Authorization', authHeader(admin))
+        .send({ name: 'Roads', code: 'ROADS', categories: ['pothole'] });
+      expect(dept.status).toBe(201);
+
+      const list = await request(app).get('/api/admin/departments').set('Authorization', authHeader(admin));
+      expect(list.body.departments).toHaveLength(1);
+    });
+
+    it('assigns a role + department to a user, and clears them when demoting to citizen', async () => {
+      const admin = await makeAdmin();
+      const dept = await request(app)
+        .post('/api/admin/departments')
+        .set('Authorization', authHeader(admin))
+        .send({ name: 'Roads', code: 'ROADS', categories: ['pothole'] });
+      const target = await makeUser();
+
+      const promote = await request(app)
+        .patch(`/api/admin/users/${target._id}/role`)
+        .set('Authorization', authHeader(admin))
+        .send({ role: 'officer', department: dept.body.department._id });
+      expect(promote.status).toBe(200);
+      expect(promote.body.user.role).toBe('officer');
+      expect(String(promote.body.user.department)).toBe(String(dept.body.department._id));
+
+      const demote = await request(app)
+        .patch(`/api/admin/users/${target._id}/role`)
+        .set('Authorization', authHeader(admin))
+        .send({ role: 'citizen' });
+      expect(demote.body.user.role).toBe('citizen');
+      expect(demote.body.user.department).toBeNull();
+    });
+
+    it('forbids a citizen from managing wards (403)', async () => {
+      const citizen = await makeUser();
+      const res = await request(app)
+        .post('/api/admin/wards')
+        .set('Authorization', authHeader(citizen))
+        .send({ name: 'x', code: 'x', city: 'x', boundary: { type: 'Polygon', coordinates: [[]] } });
+      expect(res.status).toBe(403);
+    });
+  });
 });

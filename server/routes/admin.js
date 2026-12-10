@@ -1,11 +1,23 @@
 const express = require('express');
 const Complaint = require('../models/Complaint');
 const User = require('../models/User');
+const Ward = require('../models/Ward');
+const Department = require('../models/Department');
 const auth = require('../middleware/auth');
 const isAdmin = require('../middleware/isAdmin');
 const validate = require('../middleware/validate');
-const { idParams, updateStatus, markDuplicate, adminListQuery } = require('../validators');
+const {
+  idParams,
+  updateStatus,
+  markDuplicate,
+  adminListQuery,
+  createWard,
+  createDepartment,
+  setUserRole
+} = require('../validators');
 const { sendStatusUpdateEmail } = require('../services/emailService');
+const { assertTransition } = require('../services/stateMachine');
+const { writeAudit } = require('../services/auditService');
 const logger = require('../config/logger');
 
 const router = express.Router();
@@ -114,11 +126,12 @@ router.patch(
         return res.status(404).json({ error: 'Complaint not found' });
       }
 
-      if (complaint.status === status && !note) {
-        return res.status(400).json({ error: 'Complaint already has that status' });
-      }
+      const from = complaint.status;
+      // Super Admin is the override role, but the transition still can't be a no-op.
+      assertTransition({ role: 'admin', from, to: status });
 
       complaint.status = status;
+      if (status === 'escalated') complaint.escalatedAt = new Date();
       complaint.statusHistory.push({
         status,
         changedAt: new Date(),
@@ -127,6 +140,16 @@ router.patch(
       });
 
       await complaint.save();
+
+      await writeAudit({
+        action: 'status_change',
+        actor: req.userId,
+        complaint: complaint._id,
+        fromStatus: from,
+        toStatus: status,
+        note,
+        meta: { by: 'admin' }
+      });
 
       // Fire-and-forget email
       if (complaint.reportedBy && complaint.reportedBy.email) {
@@ -361,5 +384,98 @@ router.get('/export', validate({ query: adminListQuery }), async (req, res, next
     next(err);
   }
 });
+
+// ---- Super-Admin configuration: wards, departments, users ----
+
+// GET /api/admin/wards
+router.get('/wards', async (req, res, next) => {
+  try {
+    res.json({ wards: await Ward.find().sort({ code: 1 }) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/admin/wards
+router.post('/wards', validate({ body: createWard }), async (req, res, next) => {
+  try {
+    const ward = await Ward.create(req.body);
+    res.status(201).json({ ward });
+  } catch (err) {
+    if (err.code === 11000) return res.status(409).json({ error: 'Ward code already exists' });
+    next(err);
+  }
+});
+
+// GET /api/admin/departments
+router.get('/departments', async (req, res, next) => {
+  try {
+    res.json({ departments: await Department.find().sort({ code: 1 }) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// POST /api/admin/departments
+router.post('/departments', validate({ body: createDepartment }), async (req, res, next) => {
+  try {
+    const department = await Department.create(req.body);
+    res.status(201).json({ department });
+  } catch (err) {
+    if (err.code === 11000) return res.status(409).json({ error: 'Department code already exists' });
+    next(err);
+  }
+});
+
+// GET /api/admin/users
+router.get('/users', async (req, res, next) => {
+  try {
+    const users = await User.find()
+      .select('name email role department wards createdAt')
+      .populate('department', 'name code')
+      .populate('wards', 'name code')
+      .sort({ createdAt: -1 });
+    res.json({ users });
+  } catch (err) {
+    next(err);
+  }
+});
+
+// PATCH /api/admin/users/:id/role - assign role + department + wards
+router.patch(
+  '/users/:id/role',
+  validate({ params: idParams, body: setUserRole }),
+  async (req, res, next) => {
+    try {
+      const { role, department, wards } = req.body;
+
+      const user = await User.findById(req.params.id);
+      if (!user) return res.status(404).json({ error: 'User not found' });
+
+      const previousRole = user.role;
+      user.role = role;
+      // Staff get a department/wards; citizens/admins are cleared of them.
+      if (role === 'officer' || role === 'dept_head') {
+        if (department !== undefined) user.department = department;
+        if (wards !== undefined) user.wards = wards;
+      } else {
+        user.department = null;
+        user.wards = [];
+      }
+      await user.save();
+
+      await writeAudit({
+        action: 'role_change',
+        actor: req.userId,
+        note: `${previousRole} -> ${role}`,
+        meta: { user: String(user._id), role }
+      });
+
+      res.json({ user });
+    } catch (err) {
+      next(err);
+    }
+  }
+);
 
 module.exports = router;

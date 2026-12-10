@@ -2,7 +2,17 @@ const { z } = require('zod');
 const mongoose = require('mongoose');
 
 const CATEGORIES = ['pothole', 'garbage', 'water_leak', 'streetlight', 'other'];
-const STATUSES = ['pending', 'in_review', 'in_progress', 'resolved', 'rejected'];
+const STATUSES = [
+  'pending',
+  'in_review',
+  'in_progress',
+  'pending_verification',
+  'reopened',
+  'escalated',
+  'resolved',
+  'rejected'
+];
+const ROLES = ['citizen', 'officer', 'dept_head', 'admin'];
 
 const objectId = z
   .string()
@@ -84,9 +94,59 @@ const adminListQuery = z
   })
   .passthrough();
 
+// ---- Phase 2: workflow ----
+const officerStatusUpdate = z.object({
+  status: z.enum(STATUSES, { errorMap: () => ({ message: 'Invalid status value' }) }),
+  note: z.string().trim().max(500, 'Note cannot exceed 500 characters').optional().default(''),
+  // dept_head/admin may reassign while updating status
+  assignedTo: z.union([objectId, z.null()]).optional()
+});
+
+const verifyComplaint = z.object({
+  action: z.enum(['confirm', 'reopen'], {
+    errorMap: () => ({ message: "action must be 'confirm' or 'reopen'" })
+  }),
+  note: z.string().trim().max(500).optional().default('')
+});
+
+const officerQueueQuery = z
+  .object({
+    status: z.enum(['all', ...STATUSES]).optional(),
+    overdue: z.enum(['true', 'false']).optional(),
+    page: z.coerce.number().int().min(1).default(1),
+    limit: z.coerce.number().int().min(1).max(100).default(20)
+  })
+  .passthrough();
+
+// ---- Phase 2: super-admin configuration ----
+const geoJsonPolygon = z.object({
+  type: z.enum(['Polygon', 'MultiPolygon']),
+  coordinates: z.array(z.any()).min(1)
+});
+
+const createWard = z.object({
+  name: z.string().trim().min(1).max(120),
+  code: z.string().trim().min(1).max(40),
+  city: z.string().trim().min(1).max(120),
+  boundary: geoJsonPolygon
+});
+
+const createDepartment = z.object({
+  name: z.string().trim().min(1).max(120),
+  code: z.string().trim().min(1).max(40),
+  categories: z.array(z.enum(CATEGORIES)).min(1)
+});
+
+const setUserRole = z.object({
+  role: z.enum(ROLES),
+  department: z.union([objectId, z.null()]).optional(),
+  wards: z.array(objectId).optional()
+});
+
 module.exports = {
   CATEGORIES,
   STATUSES,
+  ROLES,
   idParams,
   register,
   login,
@@ -94,5 +154,11 @@ module.exports = {
   listComplaintsQuery,
   updateStatus,
   markDuplicate,
-  adminListQuery
+  adminListQuery,
+  officerStatusUpdate,
+  verifyComplaint,
+  officerQueueQuery,
+  createWard,
+  createDepartment,
+  setUserRole
 };
