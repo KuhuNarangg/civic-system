@@ -66,6 +66,21 @@ const ComplaintDetail = () => {
     }
   };
 
+  const [verifying, setVerifying] = useState(false);
+  const handleVerify = async (action) => {
+    setVerifying(true);
+    try {
+      await api.post(`/complaints/${id}/verify`, { action });
+      // Re-fetch to keep populated fields (reporter name, ward, department).
+      const { data } = await api.get(`/complaints/${id}`);
+      setComplaint(data.complaint);
+    } catch (err) {
+      setError(err.response?.data?.error || 'Verification failed');
+    } finally {
+      setVerifying(false);
+    }
+  };
+
   if (loading) {
     return <div className="max-w-3xl mx-auto px-4 py-8 text-gray-500">Loading…</div>;
   }
@@ -86,6 +101,9 @@ const ComplaintDetail = () => {
   const hasUpvoted = userId
     ? (complaint.upvotedBy || []).some((u) => u.toString() === userId.toString())
     : false;
+
+  const ownerId = complaint.reportedBy?._id || complaint.reportedBy;
+  const isOwner = userId && ownerId && userId.toString() === ownerId.toString();
 
   const [lng, lat] = complaint.location?.coordinates || [0, 0];
 
@@ -144,6 +162,22 @@ const ComplaintDetail = () => {
             {new Date(complaint.createdAt).toLocaleDateString()}
           </p>
         )}
+
+        {/* Routing + SLA */}
+        {(complaint.ward || complaint.department || complaint.deadlineAt) && (
+          <p className="text-sm text-gray-500 mt-1">
+            {complaint.ward?.name && <>🏙️ {complaint.ward.name} · </>}
+            {complaint.department?.name && <>🏢 {complaint.department.name}</>}
+            {complaint.deadlineAt && (
+              <span className="ml-2">
+                ⏱️ Due {new Date(complaint.deadlineAt).toLocaleDateString()}
+                {complaint.slaBreached && (
+                  <span className="ml-1 font-semibold text-red-600">(SLA breached)</span>
+                )}
+              </span>
+            )}
+          </p>
+        )}
       </div>
 
       {/* Duplicate banner */}
@@ -162,6 +196,47 @@ const ComplaintDetail = () => {
               .toUpperCase()}
           </Link>
           . Both complaints have been linked.
+        </div>
+      )}
+
+      {/* Proof of resolution — reporter confirms or reopens */}
+      {complaint.status === 'pending_verification' && (
+        <div className="mt-4 p-4 bg-purple-50 border border-purple-200 rounded">
+          <div className="font-medium text-purple-900 mb-2">✅ Resolution submitted</div>
+          {complaint.proofImageUrl && (
+            <img
+              src={complaint.proofImageUrl}
+              alt="Proof of resolution"
+              className="w-full max-h-72 object-cover rounded-md border border-purple-200 mb-3"
+            />
+          )}
+          {isOwner ? (
+            <>
+              <p className="text-sm text-purple-800 mb-3">
+                An officer marked this resolved. Please confirm it's fixed, or reopen it if not.
+              </p>
+              <div className="flex gap-2">
+                <button
+                  onClick={() => handleVerify('confirm')}
+                  disabled={verifying}
+                  className="px-4 py-2 rounded-md bg-green-600 text-white font-medium hover:bg-green-700 disabled:opacity-50"
+                >
+                  Confirm resolved
+                </button>
+                <button
+                  onClick={() => handleVerify('reopen')}
+                  disabled={verifying}
+                  className="px-4 py-2 rounded-md border border-orange-300 text-orange-700 font-medium hover:bg-orange-50 disabled:opacity-50"
+                >
+                  Reopen
+                </button>
+              </div>
+            </>
+          ) : (
+            <p className="text-sm text-purple-800">
+              Awaiting the reporter's confirmation (auto-resolves after 72 hours).
+            </p>
+          )}
         </div>
       )}
 

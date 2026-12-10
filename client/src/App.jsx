@@ -1,59 +1,102 @@
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, useLocation } from 'react-router-dom';
 import Navbar from './components/Navbar';
-import Home from './pages/Home';
+import Landing from './pages/Landing';
+import MapPage from './pages/MapPage';
 import ReportForm from './pages/ReportForm';
 import ComplaintDetail from './pages/ComplaintDetail';
 import MyComplaints from './pages/MyComplaints';
 import AdminDashboard from './pages/AdminDashboard';
+import AdminConfig from './pages/AdminConfig';
+import OfficerDashboard from './pages/OfficerDashboard';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import PrivateRoute from './components/PrivateRoute';
 
+// Wraps inner-app pages with the semantic <main>. The landing page ("/")
+// provides its own <main id="main">, so it is rendered without this wrapper.
+const AppPage = ({ children }) => (
+  <main id="main" className="flex-1 flex flex-col">
+    {children}
+  </main>
+);
+
 const App = () => {
+  const { pathname } = useLocation();
+  const isLanding = pathname === '/';
+
   return (
     <div className="min-h-screen flex flex-col">
-      <Navbar />
-      <main className="flex-1 flex flex-col">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/login" element={<Login />} />
-          <Route path="/register" element={<Register />} />
-          <Route path="/complaint/:id" element={<ComplaintDetail />} />
-          <Route
-            path="/report"
-            element={
+      {!isLanding && <Navbar />}
+      <Routes>
+        <Route path="/" element={<Landing />} />
+        <Route path="/map" element={<AppPage><MapPage /></AppPage>} />
+        <Route path="/login" element={<AppPage><Login /></AppPage>} />
+        <Route path="/register" element={<AppPage><Register /></AppPage>} />
+        <Route path="/complaint/:id" element={<AppPage><ComplaintDetail /></AppPage>} />
+        {/* Alias so the landing "Track status" form (/complaints/:id) resolves */}
+        <Route path="/complaints/:id" element={<AppPage><ComplaintDetail /></AppPage>} />
+        <Route
+          path="/report"
+          element={
+            <AppPage>
               <PrivateRoute>
                 <ReportForm />
               </PrivateRoute>
-            }
-          />
-          <Route
-            path="/my-complaints"
-            element={
+            </AppPage>
+          }
+        />
+        <Route
+          path="/my-complaints"
+          element={
+            <AppPage>
               <PrivateRoute>
                 <MyComplaints />
               </PrivateRoute>
-            }
-          />
-          <Route
-            path="/admin"
-            element={
+            </AppPage>
+          }
+        />
+        <Route
+          path="/officer"
+          element={
+            <AppPage>
+              <PrivateRoute roles={['officer', 'dept_head', 'admin']}>
+                <OfficerDashboard />
+              </PrivateRoute>
+            </AppPage>
+          }
+        />
+        <Route
+          path="/admin"
+          element={
+            <AppPage>
               <PrivateRoute adminOnly>
                 <AdminDashboard />
               </PrivateRoute>
-            }
-          />
-          <Route
-            path="*"
-            element={
+            </AppPage>
+          }
+        />
+        <Route
+          path="/admin/config"
+          element={
+            <AppPage>
+              <PrivateRoute adminOnly>
+                <AdminConfig />
+              </PrivateRoute>
+            </AppPage>
+          }
+        />
+        <Route
+          path="*"
+          element={
+            <AppPage>
               <div className="flex flex-col items-center justify-center py-20">
-                <h1 className="text-4xl font-bold text-gray-900">404</h1>
-                <p className="text-gray-600">Page not found</p>
+                <h1 className="text-4xl font-bold text-slate-900">404</h1>
+                <p className="text-slate-600">Page not found</p>
               </div>
-            }
-          />
-        </Routes>
-      </main>
+            </AppPage>
+          }
+        />
+      </Routes>
     </div>
   );
 };
