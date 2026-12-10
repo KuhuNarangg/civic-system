@@ -8,6 +8,7 @@ const { complaintLimiter } = require('../middleware/rateLimiter');
 const { upload, uploadImage } = require('../config/cloudinary');
 const { classifyComplaint } = require('../services/aiService');
 const { reverseGeocode } = require('../services/geocodeService');
+const { routeComplaint } = require('../services/routingService');
 const logger = require('../config/logger');
 const { createComplaint, listComplaintsQuery } = require('../validators');
 
@@ -118,7 +119,15 @@ router.post(
         logger.error({ err: dupErr }, 'Duplicate detection failed');
       }
 
-      const populated = await Complaint.findById(complaint._id).populate('reportedBy', 'name');
+      // Auto-route: ward → department → officer, set SLA deadline, move to
+      // in_review. Never throws (routing failures leave the complaint pending).
+      await routeComplaint(complaint);
+
+      const populated = await Complaint.findById(complaint._id)
+        .populate('reportedBy', 'name')
+        .populate('ward', 'name code')
+        .populate('department', 'name code')
+        .populate('assignedTo', 'name');
 
       res.status(201).json({ complaint: populated });
     } catch (err) {

@@ -40,10 +40,11 @@ let mongo;
 beforeAll(async () => {
   mongo = await MongoMemoryServer.create();
   await mongoose.connect(mongo.getUri());
-  // Build indexes (notably the 2dsphere index) before any geo query runs.
+  // Build indexes (notably the 2dsphere indexes) before any geo query runs.
   const Complaint = require('../models/Complaint');
   const User = require('../models/User');
-  await Promise.all([Complaint.createIndexes(), User.createIndexes()]);
+  const Ward = require('../models/Ward');
+  await Promise.all([Complaint.createIndexes(), User.createIndexes(), Ward.createIndexes()]);
 }, 60000);
 
 afterEach(async () => {
