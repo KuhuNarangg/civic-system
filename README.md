@@ -560,13 +560,13 @@ The CI pipeline runs lint, tests and build on every push and pull request.
 
 ### 🏛️ Phase 2 — Real-World Workflow *(Weeks 3–5)*
 **Goal:** turn a complaint box into a resolution system.
-- [ ] `Ward`, `Department`, `AuditLog` models; seed real ward GeoJSON for one city
-- [ ] Roles: Citizen, Field Officer, Department Head, Super Admin + RBAC middleware
-- [ ] Auto-routing: `$geoWithin` ward + category → department → officer
-- [ ] Status **state machine** with validated transitions
-- [ ] SLA rules per severity; BullMQ + Redis job for **auto-escalation**
-- [ ] **Proof of resolution:** officer uploads after-photo → citizen confirms or reopens
-- [ ] Officer dashboard (my queue, overdue items, map view)
+- [x] `Ward`, `Department`, `AuditLog` models; seed sample ward GeoJSON for one city (`npm run seed:demo`)
+- [x] Roles: Citizen, Field Officer, Department Head, Super Admin + RBAC middleware
+- [x] Auto-routing: `$geoWithin` ward + category → department → officer
+- [x] Status **state machine** with validated transitions
+- [x] SLA rules per severity; in-process scheduler for **auto-escalation** (BullMQ + Redis is a later scaling swap)
+- [x] **Proof of resolution:** officer uploads after-photo → citizen confirms or reopens
+- [x] Officer dashboard (my queue, overdue items)
 
 **Deliverable:** full 3-role demo: report → auto-assign → escalate → resolve with proof → verify.
 

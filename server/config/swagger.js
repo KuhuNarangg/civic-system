@@ -56,11 +56,26 @@ const swaggerSpec = {
           },
           status: {
             type: 'string',
-            enum: ['pending', 'in_review', 'in_progress', 'resolved', 'rejected']
+            enum: [
+              'pending',
+              'in_review',
+              'in_progress',
+              'pending_verification',
+              'reopened',
+              'escalated',
+              'resolved',
+              'rejected'
+            ]
           },
           severity: { type: 'integer', minimum: 1, maximum: 5 },
           imageUrl: { type: 'string' },
+          proofImageUrl: { type: 'string' },
           address: { type: 'string' },
+          ward: { type: 'string', nullable: true },
+          department: { type: 'string', nullable: true },
+          assignedTo: { type: 'string', nullable: true },
+          deadlineAt: { type: 'string', format: 'date-time', nullable: true },
+          slaBreached: { type: 'boolean' },
           upvotes: { type: 'integer' },
           isDuplicate: { type: 'boolean' },
           reportedBy: {
@@ -229,6 +244,148 @@ const swaggerSpec = {
         security: [{ bearerAuth: [] }],
         parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
         responses: { 200: { description: 'OK' }, 401: { description: 'Unauthenticated' } }
+      }
+    },
+    '/complaints/{id}/verify': {
+      post: {
+        tags: ['Complaints'],
+        summary: 'Reporter confirms or reopens a resolution (pending_verification)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['action'],
+                properties: {
+                  action: { type: 'string', enum: ['confirm', 'reopen'] },
+                  note: { type: 'string' }
+                }
+              }
+            }
+          }
+        },
+        responses: {
+          200: { description: 'OK' },
+          400: { description: 'Not pending_verification / invalid action' },
+          403: { description: 'Not the reporter' }
+        }
+      }
+    },
+    '/officer/queue': {
+      get: {
+        tags: ['Officer'],
+        summary: 'Scoped work queue with overdue flags (officer/dept_head/admin)',
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'status', in: 'query', schema: { type: 'string' } },
+          { name: 'overdue', in: 'query', schema: { type: 'string', enum: ['true', 'false'] } },
+          { name: 'page', in: 'query', schema: { type: 'integer' } },
+          { name: 'limit', in: 'query', schema: { type: 'integer' } }
+        ],
+        responses: { 200: { description: 'OK' }, 403: { description: 'Staff only' } }
+      }
+    },
+    '/officer/stats': {
+      get: {
+        tags: ['Officer'],
+        summary: 'Open / overdue / escalated / resolved counts for the queue',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'OK' }, 403: { description: 'Staff only' } }
+      }
+    },
+    '/officer/complaints/{id}/status': {
+      patch: {
+        tags: ['Officer'],
+        summary: 'State-machine-validated status transition',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['status'],
+                properties: {
+                  status: { type: 'string' },
+                  note: { type: 'string' },
+                  assignedTo: { type: 'string', description: 'dept_head/admin reassignment' }
+                }
+              }
+            }
+          }
+        },
+        responses: { 200: { description: 'OK' }, 400: { description: 'Illegal transition' }, 403: { description: 'Not permitted' } }
+      }
+    },
+    '/officer/complaints/{id}/proof': {
+      post: {
+        tags: ['Officer'],
+        summary: 'Upload after-photo → pending_verification (72h window)',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                required: ['image'],
+                properties: { image: { type: 'string', format: 'binary' } }
+              }
+            }
+          }
+        },
+        responses: { 200: { description: 'OK' }, 400: { description: 'Missing photo / illegal transition' } }
+      }
+    },
+    '/admin/wards': {
+      get: { tags: ['Admin'], summary: 'List wards', security: [{ bearerAuth: [] }], responses: { 200: { description: 'OK' } } },
+      post: {
+        tags: ['Admin'],
+        summary: 'Create a ward (GeoJSON boundary)',
+        security: [{ bearerAuth: [] }],
+        responses: { 201: { description: 'Created' }, 409: { description: 'Duplicate code' } }
+      }
+    },
+    '/admin/departments': {
+      get: { tags: ['Admin'], summary: 'List departments', security: [{ bearerAuth: [] }], responses: { 200: { description: 'OK' } } },
+      post: {
+        tags: ['Admin'],
+        summary: 'Create a department',
+        security: [{ bearerAuth: [] }],
+        responses: { 201: { description: 'Created' }, 409: { description: 'Duplicate code' } }
+      }
+    },
+    '/admin/users': {
+      get: { tags: ['Admin'], summary: 'List users with roles', security: [{ bearerAuth: [] }], responses: { 200: { description: 'OK' } } }
+    },
+    '/admin/users/{id}/role': {
+      patch: {
+        tags: ['Admin'],
+        summary: 'Assign role + department + wards',
+        security: [{ bearerAuth: [] }],
+        parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: {
+                type: 'object',
+                required: ['role'],
+                properties: {
+                  role: { type: 'string', enum: ['citizen', 'officer', 'dept_head', 'admin'] },
+                  department: { type: 'string', nullable: true },
+                  wards: { type: 'array', items: { type: 'string' } }
+                }
+              }
+            }
+          }
+        },
+        responses: { 200: { description: 'OK' }, 404: { description: 'User not found' } }
       }
     },
     '/admin/complaints': {
