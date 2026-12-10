@@ -1,10 +1,21 @@
 const mongoose = require('mongoose');
 
+const STATUSES = [
+  'pending',
+  'in_review',
+  'in_progress',
+  'pending_verification',
+  'reopened',
+  'escalated',
+  'resolved',
+  'rejected'
+];
+
 const statusHistorySchema = new mongoose.Schema(
   {
     status: {
       type: String,
-      enum: ['pending', 'in_review', 'in_progress', 'resolved', 'rejected'],
+      enum: STATUSES,
       required: true
     },
     changedAt: { type: Date, default: Date.now },
@@ -35,7 +46,7 @@ const complaintSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ['pending', 'in_review', 'in_progress', 'resolved', 'rejected'],
+      enum: STATUSES,
       default: 'pending',
       index: true
     },
@@ -85,7 +96,20 @@ const complaintSchema = new mongoose.Schema(
       ref: 'Complaint',
       default: null
     },
-    aiProcessed: { type: Boolean, default: false }
+    aiProcessed: { type: Boolean, default: false },
+
+    // ---- Phase 2: routing, assignment, SLA and proof-of-resolution ----
+    ward: { type: mongoose.Schema.Types.ObjectId, ref: 'Ward', default: null },
+    department: { type: mongoose.Schema.Types.ObjectId, ref: 'Department', default: null },
+    assignedTo: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    // SLA deadline derived from severity at routing time.
+    deadlineAt: { type: Date, default: null },
+    slaBreached: { type: Boolean, default: false },
+    escalatedAt: { type: Date, default: null },
+    // Officer uploads an "after" photo to move a complaint to pending_verification.
+    proofImageUrl: { type: String, default: '' },
+    // Citizen has until this time to confirm/reopen; otherwise auto-resolved.
+    verificationDueAt: { type: Date, default: null }
   },
   {
     timestamps: true
@@ -96,5 +120,12 @@ const complaintSchema = new mongoose.Schema(
 complaintSchema.index({ location: '2dsphere' });
 complaintSchema.index({ category: 1, status: 1 });
 complaintSchema.index({ reportedBy: 1, createdAt: -1 });
+// Officer queue and SLA sweep access paths.
+complaintSchema.index({ assignedTo: 1, status: 1 });
+complaintSchema.index({ department: 1, status: 1 });
+complaintSchema.index({ status: 1, deadlineAt: 1 });
 
-module.exports = mongoose.model('Complaint', complaintSchema);
+const Complaint = mongoose.model('Complaint', complaintSchema);
+Complaint.STATUSES = STATUSES;
+
+module.exports = Complaint;

@@ -24,11 +24,26 @@ const userSchema = new mongoose.Schema(
       minlength: 6,
       select: false
     },
+    // 'admin' is the Super Admin role. 'officer' (Field Officer) and 'dept_head'
+    // (Department Head) were added in Phase 2.
     role: {
       type: String,
-      enum: ['citizen', 'admin'],
+      enum: ['citizen', 'officer', 'dept_head', 'admin'],
       default: 'citizen'
     },
+    // Staff assignment (officers/dept heads): which department they work in and
+    // which ward(s) they cover. Ignored for citizens/admins.
+    department: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Department',
+      default: null
+    },
+    wards: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: 'Ward'
+      }
+    ],
     complaintsCount: {
       type: Number,
       default: 0
