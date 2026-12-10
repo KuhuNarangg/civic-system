@@ -1,7 +1,9 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
-const PrivateRoute = ({ children, adminOnly = false }) => {
+// `adminOnly` (legacy) restricts to the admin role. `roles` (new) restricts to
+// any of the listed roles, e.g. roles={['officer','dept_head','admin']}.
+const PrivateRoute = ({ children, adminOnly = false, roles = null }) => {
   const { user, loading } = useAuth();
   const location = useLocation();
 
@@ -18,6 +20,10 @@ const PrivateRoute = ({ children, adminOnly = false }) => {
   }
 
   if (adminOnly && user.role !== 'admin') {
+    return <Navigate to="/" replace />;
+  }
+
+  if (roles && !roles.includes(user.role)) {
     return <Navigate to="/" replace />;
   }
 
