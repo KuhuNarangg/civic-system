@@ -10,6 +10,7 @@ const authRoutes = require('./routes/auth');
 const complaintRoutes = require('./routes/complaints');
 const officerRoutes = require('./routes/officer');
 const adminRoutes = require('./routes/admin');
+const analyticsRoutes = require('./routes/analytics');
 const { swaggerUi, swaggerSpec } = require('./config/swagger');
 
 const app = express();
@@ -107,6 +108,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/complaints', complaintRoutes);
 app.use('/api/officer', officerRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/analytics', analyticsRoutes);
 
 // 404 + centralised error handler (must be last)
 app.use(notFound);
