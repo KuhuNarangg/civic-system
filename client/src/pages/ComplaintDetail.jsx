@@ -199,6 +199,14 @@ const ComplaintDetail = () => {
         </div>
       )}
 
+      {/* Spam / irrelevant-image flag (AI) */}
+      {complaint.isSpam && (
+        <div className="mt-4 p-3 bg-red-50 border border-red-200 rounded text-sm text-red-800">
+          🚩 Flagged as possibly spam or an irrelevant image
+          {complaint.spamReason ? `: ${complaint.spamReason}` : ''}. Awaiting admin review.
+        </div>
+      )}
+
       {/* Proof of resolution — reporter confirms or reopens */}
       {complaint.status === 'pending_verification' && (
         <div className="mt-4 p-4 bg-purple-50 border border-purple-200 rounded">
@@ -209,6 +217,14 @@ const ComplaintDetail = () => {
               alt="Proof of resolution"
               className="w-full max-h-72 object-cover rounded-md border border-purple-200 mb-3"
             />
+          )}
+          {complaint.resolutionCheck && complaint.resolutionCheck.note && (
+            <p className="text-xs text-purple-700 mb-3">
+              🤖 AI check: {complaint.resolutionCheck.note}
+              {typeof complaint.resolutionCheck.confidence === 'number'
+                ? ` (confidence ${Math.round(complaint.resolutionCheck.confidence * 100)}%)`
+                : ''}
+            </p>
           )}
           {isOwner ? (
             <>

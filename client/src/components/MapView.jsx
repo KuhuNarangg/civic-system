@@ -99,6 +99,7 @@ const DraggableMarker = ({ position, onDragEnd }) => {
 
 const MapView = ({
   complaints = [],
+  hotspots = [],
   center = [28.6139, 77.209],
   zoom = 13,
   draggableMarker = null,
@@ -162,6 +163,27 @@ const MapView = ({
         {draggableMarker && (
           <DraggableMarker position={draggableMarker} onDragEnd={onMarkerDrag} />
         )}
+
+        {/* Hotspot clusters (DBSCAN): translucent circles sized by report count */}
+        {hotspots.map((h, i) => {
+          const coords = h.geometry && h.geometry.coordinates;
+          if (!Array.isArray(coords) || coords.length !== 2) return null;
+          const [lng, lat] = coords;
+          const count = (h.properties && h.properties.count) || 0;
+          return (
+            <CircleMarker
+              key={`hotspot-${i}`}
+              center={[lat, lng]}
+              radius={Math.min(44, 14 + count * 3)}
+              pathOptions={{ color: '#dc2626', fillColor: '#dc2626', fillOpacity: 0.18, weight: 1 }}
+            >
+              <Popup>
+                <div className="text-sm font-medium text-gray-900">Hotspot</div>
+                <div className="text-xs text-gray-600">{count} reports in this area</div>
+              </Popup>
+            </CircleMarker>
+          );
+        })}
 
         {complaints.map((c) => {
           if (

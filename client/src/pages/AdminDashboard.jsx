@@ -4,6 +4,7 @@ import api from '../utils/api';
 import StatusBadge from '../components/StatusBadge';
 import StatusTimeline from '../components/StatusTimeline';
 import AdminCharts from '../components/AdminCharts';
+import DepartmentPerformance from '../components/DepartmentPerformance';
 
 const STATUS_OPTIONS = ['pending', 'in_review', 'in_progress', 'resolved', 'rejected'];
 
@@ -554,6 +555,10 @@ const AdminDashboard = () => {
           <AdminCharts byCategory={stats.byCategory} perDay={stats.perDay} />
         </div>
       )}
+
+      {/* SECTION 4b: Department performance (Phase 3) */}
+      <DepartmentPerformance />
+
 
       {/* Confirmation Dialog */}
       {confirmDialog && (
