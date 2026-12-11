@@ -76,6 +76,17 @@ const swaggerSpec = {
           assignedTo: { type: 'string', nullable: true },
           deadlineAt: { type: 'string', format: 'date-time', nullable: true },
           slaBreached: { type: 'boolean' },
+          aiStatus: { type: 'string', enum: ['queued', 'processing', 'done', 'failed'] },
+          isSpam: { type: 'boolean' },
+          duplicateScore: { type: 'number', nullable: true },
+          resolutionCheck: {
+            type: 'object',
+            properties: {
+              resolved: { type: 'boolean', nullable: true },
+              confidence: { type: 'number', nullable: true },
+              note: { type: 'string' }
+            }
+          },
           upvotes: { type: 'integer' },
           isDuplicate: { type: 'boolean' },
           reportedBy: {
@@ -88,6 +99,32 @@ const swaggerSpec = {
   },
   security: [],
   paths: {
+    '/analytics/hotspots': {
+      get: {
+        tags: ['Analytics'],
+        summary: 'Complaint hotspots (DBSCAN) as a GeoJSON FeatureCollection (public)',
+        parameters: [
+          { name: 'eps', in: 'query', schema: { type: 'integer', default: 200 }, description: 'cluster radius (m)' },
+          { name: 'minPts', in: 'query', schema: { type: 'integer', default: 3 } }
+        ],
+        responses: { 200: { description: 'OK' } }
+      }
+    },
+    '/analytics/public': {
+      get: {
+        tags: ['Analytics'],
+        summary: 'Public transparency summary (totals, resolution rate)',
+        responses: { 200: { description: 'OK' } }
+      }
+    },
+    '/analytics/departments': {
+      get: {
+        tags: ['Analytics'],
+        summary: 'Per-department SLA compliance + avg resolution (dept_head/admin)',
+        security: [{ bearerAuth: [] }],
+        responses: { 200: { description: 'OK' }, 403: { description: 'Staff only' } }
+      }
+    },
     '/auth/register': {
       post: {
         tags: ['Auth'],

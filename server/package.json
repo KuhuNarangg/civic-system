@@ -9,6 +9,7 @@
     "dev": "nodemon server.js",
     "seed": "node scripts/seed.js",
     "seed:demo": "node scripts/seedDemo.js",
+    "evaluate": "node scripts/evaluate.js",
     "test": "jest --runInBand --coverage",
     "lint": "eslint .",
     "format": "prettier --write .",

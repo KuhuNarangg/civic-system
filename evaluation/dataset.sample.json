@@ -1,0 +1,27 @@
+{
+  "_note": "Small SAMPLE labelled set for the evaluation harness. Replace with real labelled reports to produce meaningful numbers. Run: cd server && npm run evaluate",
+  "complaints": [
+    { "title": "Huge pothole on MG Road", "description": "A deep pothole in the middle of the lane is damaging vehicles.", "category": "pothole" },
+    { "title": "Garbage not collected for a week", "description": "Overflowing bins near the market, bad smell and flies.", "category": "garbage" },
+    { "title": "Water pipeline burst", "description": "Clean water gushing onto the road from a broken pipe.", "category": "water_leak" },
+    { "title": "Streetlight not working", "description": "The light at the corner has been dark for days, unsafe at night.", "category": "streetlight" },
+    { "title": "Fallen tree branch blocking path", "description": "A large branch fell after the storm and blocks the footpath.", "category": "other" }
+  ],
+  "duplicatePairs": [
+    {
+      "a": { "title": "Pothole near city park", "description": "Big pothole on the main road by the park.", "category": "pothole" },
+      "b": { "title": "Dangerous pothole by the park", "description": "Deep hole on the road next to the city park, very risky.", "category": "pothole" },
+      "duplicate": true
+    },
+    {
+      "a": { "title": "Garbage pile on 5th street", "description": "Uncollected garbage heap at the corner.", "category": "garbage" },
+      "b": { "title": "Broken streetlight on 5th street", "description": "The streetlight is off at night.", "category": "streetlight" },
+      "duplicate": false
+    },
+    {
+      "a": { "title": "Water leak outside school", "description": "Pipe leaking water near the school gate.", "category": "water_leak" },
+      "b": { "title": "Leaking water main at school", "description": "Water main burst by the school entrance, flooding.", "category": "water_leak" },
+      "duplicate": true
+    }
+  ]
+}

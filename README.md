@@ -572,15 +572,20 @@ The CI pipeline runs lint, tests and build on every push and pull request.
 
 ### 🤖 Phase 3 — AI & Intelligence *(Weeks 6–8)*
 **Goal:** the novelty / research contribution.
-- [ ] Multimodal Gemini classification (image + text), moved into a background job
-- [ ] Spam / irrelevant image detection
-- [ ] Multi-signal duplicate detection (geo + text embeddings + pHash) with tuned threshold
-- [ ] Before/after resolution verification using AI image comparison
-- [ ] Hotspot clustering (DBSCAN) + heatmap layer
-- [ ] Department performance analytics (SLA compliance, avg resolution time)
-- [ ] Build labelled evaluation dataset; measure baseline vs improved
+- [x] Multimodal Gemini classification (image + text), moved into a background job (in-process worker)
+- [x] Spam / irrelevant image detection
+- [x] Multi-signal duplicate detection (geo + text embeddings + pHash) with tuned threshold
+- [x] Before/after resolution verification using AI image comparison
+- [x] Hotspot clustering (DBSCAN) + heatmap layer
+- [x] Department performance analytics (SLA compliance, avg resolution time)
+- [x] Evaluation harness (`npm run evaluate`) + sample labelled dataset; measure baseline vs improved
 
 **Deliverable:** filled-in [Evaluation](#-evaluation--results) table with real numbers.
+
+> Reproduce the numbers: add a `GEMINI_API_KEY`, drop a labelled file at
+> `evaluation/dataset.sample.json` (or set `EVAL_DATASET`), then
+> `cd server && npm run evaluate`. It prints category accuracy and duplicate
+> precision/recall for the geo-only baseline vs the multi-signal detector.
 
 ### 📱 Phase 4 — Accessibility, Realtime & Polish *(Weeks 9–10)*
 **Goal:** inclusive, modern user experience.
