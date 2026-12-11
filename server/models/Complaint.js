@@ -109,7 +109,32 @@ const complaintSchema = new mongoose.Schema(
     // Officer uploads an "after" photo to move a complaint to pending_verification.
     proofImageUrl: { type: String, default: '' },
     // Citizen has until this time to confirm/reopen; otherwise auto-resolved.
-    verificationDueAt: { type: Date, default: null }
+    verificationDueAt: { type: Date, default: null },
+
+    // ---- Phase 3: AI & Intelligence ----
+    // Lifecycle of background AI processing (classify + embed + hash + dedup + route).
+    aiStatus: {
+      type: String,
+      enum: ['queued', 'processing', 'done', 'failed'],
+      default: 'queued'
+    },
+    // Text embedding for similarity-based duplicate detection (excluded from
+    // default query payloads — it is large).
+    embedding: { type: [Number], default: undefined, select: false },
+    // Perceptual (average) hash of the report photo, for image similarity.
+    imageHash: { type: String, default: '' },
+    // Multi-signal duplicate score recorded when a parent is detected.
+    duplicateScore: { type: Number, default: null },
+    // Spam / irrelevant-image flag raised by the classifier (kept pending for
+    // admin review rather than auto-rejected).
+    isSpam: { type: Boolean, default: false },
+    spamReason: { type: String, default: '' },
+    // AI before/after comparison of the resolution proof.
+    resolutionCheck: {
+      resolved: { type: Boolean, default: null },
+      confidence: { type: Number, default: null },
+      note: { type: String, default: '' }
+    }
   },
   {
     timestamps: true
@@ -124,6 +149,8 @@ complaintSchema.index({ reportedBy: 1, createdAt: -1 });
 complaintSchema.index({ assignedTo: 1, status: 1 });
 complaintSchema.index({ department: 1, status: 1 });
 complaintSchema.index({ status: 1, deadlineAt: 1 });
+// Background AI worker sweep.
+complaintSchema.index({ aiStatus: 1 });
 
 const Complaint = mongoose.model('Complaint', complaintSchema);
 Complaint.STATUSES = STATUSES;
