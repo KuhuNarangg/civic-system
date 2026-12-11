@@ -13,9 +13,12 @@ jest.mock('../services/aiService', () => ({
     category: 'pothole',
     severity: 4,
     severityReason: 'Mocked severity',
-    isDuplicate: false,
+    isSpam: false,
+    spamReason: '',
     priorityNote: 'Mocked note'
-  })
+  }),
+  embedText: jest.fn().mockResolvedValue([0.1, 0.2, 0.3]),
+  compareResolution: jest.fn().mockResolvedValue({ resolved: true, confidence: 0.9, note: 'Looks fixed' })
 }));
 
 jest.mock('../services/geocodeService', () => ({

@@ -6,12 +6,10 @@ const auth = require('../middleware/auth');
 const validate = require('../middleware/validate');
 const { complaintLimiter } = require('../middleware/rateLimiter');
 const { upload, uploadImage } = require('../config/cloudinary');
-const { classifyComplaint } = require('../services/aiService');
 const { reverseGeocode } = require('../services/geocodeService');
-const { routeComplaint } = require('../services/routingService');
+const { processComplaint } = require('../services/aiWorker');
 const { assertTransition } = require('../services/stateMachine');
 const { writeAudit } = require('../services/auditService');
-const logger = require('../config/logger');
 const { createComplaint, listComplaintsQuery, idParams, verifyComplaint } = require('../validators');
 
 const router = express.Router();
@@ -33,6 +31,9 @@ router.get('/my', auth, async (req, res, next) => {
 // Order matters: multer parses the multipart body into memory, THEN validate()
 // checks it, and only after that do we upload to Cloudinary — so an invalid
 // request never leaves an orphaned image behind.
+//
+// Classification, embedding, hashing, duplicate detection and routing all run
+// asynchronously in the AI worker so the submit response returns immediately.
 router.post(
   '/',
   auth,
@@ -55,20 +56,14 @@ router.post(
         address = await reverseGeocode(lat, lng);
       }
 
-      // Run AI classification
-      const aiResult = await classifyComplaint(title, description);
-
-      // Use AI category if user picked 'auto' or didn't supply one
-      const finalCategory =
-        !category || category === 'auto' || category === '' ? aiResult.category : category;
+      // Whether the AI worker should pick the category.
+      const autoCategory = !category || category === 'auto' || category === '';
 
       const complaint = await Complaint.create({
         title,
         description,
-        category: finalCategory,
-        severity: aiResult.severity,
-        severityReason: aiResult.severityReason,
-        priorityNote: aiResult.priorityNote,
+        category: autoCategory ? 'other' : category,
+        autoCategory,
         imageUrl,
         location: {
           type: 'Point',
@@ -76,7 +71,8 @@ router.post(
         },
         address,
         reportedBy: req.userId,
-        aiProcessed: true,
+        aiProcessed: false,
+        aiStatus: 'queued',
         statusHistory: [
           {
             status: 'pending',
@@ -90,46 +86,16 @@ router.post(
       // Increment user's complaint count
       await User.findByIdAndUpdate(req.userId, { $inc: { complaintsCount: 1 } });
 
-      // Duplicate detection: find a nearby active complaint with the same category
-      try {
-        const nearby = await Complaint.findOne({
-          location: {
-            $nearSphere: {
-              $geometry: { type: 'Point', coordinates: [lng, lat] },
-              $maxDistance: 100 // meters
-            }
-          },
-          category: complaint.category,
-          status: { $nin: ['resolved', 'rejected'] },
-          _id: { $ne: complaint._id }
+      // Kick off background AI processing (classify → embed → hash → dedup →
+      // route). Non-blocking; the sweep retries anything that fails. Skipped
+      // under test, where the worker is invoked deterministically.
+      if (process.env.NODE_ENV !== 'test') {
+        setImmediate(() => {
+          processComplaint(complaint._id).catch(() => {});
         });
-
-        if (nearby) {
-          complaint.isDuplicate = true;
-          complaint.parentComplaintId = nearby._id;
-          await complaint.save();
-
-          // The duplicate's reporter becomes a supporter of the parent issue.
-          // Keep upvotes and upvotedBy consistent: add the reporter (idempotent)
-          // and set the count to the array length in a single atomic update.
-          await Complaint.updateOne({ _id: nearby._id }, [
-            { $set: { upvotedBy: { $setUnion: ['$upvotedBy', [req.userId]] } } },
-            { $set: { upvotes: { $size: '$upvotedBy' } } }
-          ]);
-        }
-      } catch (dupErr) {
-        logger.error({ err: dupErr }, 'Duplicate detection failed');
       }
 
-      // Auto-route: ward → department → officer, set SLA deadline, move to
-      // in_review. Never throws (routing failures leave the complaint pending).
-      await routeComplaint(complaint);
-
-      const populated = await Complaint.findById(complaint._id)
-        .populate('reportedBy', 'name')
-        .populate('ward', 'name code')
-        .populate('department', 'name code')
-        .populate('assignedTo', 'name');
+      const populated = await Complaint.findById(complaint._id).populate('reportedBy', 'name');
 
       res.status(201).json({ complaint: populated });
     } catch (err) {

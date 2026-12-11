@@ -7,7 +7,9 @@ const { upload, uploadImage } = require('../config/cloudinary');
 const { assertTransition } = require('../services/stateMachine');
 const { isOverdue, VERIFICATION_WINDOW_HOURS, ACTIVE_STATUSES } = require('../services/slaService');
 const { writeAudit } = require('../services/auditService');
+const { compareResolution } = require('../services/aiService');
 const { idParams, officerStatusUpdate, officerQueueQuery } = require('../validators');
+const logger = require('../config/logger');
 
 const router = express.Router();
 router.use(auth, requireRole('officer', 'dept_head', 'admin'));
@@ -184,6 +186,18 @@ router.post(
         toStatus: 'pending_verification',
         meta: { proofImageUrl: proofUrl }
       });
+
+      // AI before/after comparison (non-blocking) when an original photo exists.
+      if (complaint.imageUrl) {
+        setImmediate(async () => {
+          try {
+            const check = await compareResolution(complaint.imageUrl, proofUrl);
+            await Complaint.updateOne({ _id: complaint._id }, { $set: { resolutionCheck: check } });
+          } catch (err) {
+            logger.error({ err, complaint: complaint._id }, 'Resolution comparison failed');
+          }
+        });
+      }
 
       res.json({ complaint });
     } catch (err) {

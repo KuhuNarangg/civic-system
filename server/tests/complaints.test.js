@@ -2,6 +2,7 @@ const request = require('supertest');
 const app = require('../app');
 const Complaint = require('../models/Complaint');
 const { uploadImage } = require('../config/cloudinary');
+const { processComplaint } = require('../services/aiWorker');
 const { makeUser, authHeader } = require('./helpers');
 
 const seedComplaint = async (reporter, overrides = {}) =>
@@ -26,7 +27,7 @@ describe('Complaint routes', () => {
       expect(res.status).toBe(401);
     });
 
-    it('creates a complaint and classifies it via the (mocked) AI service', async () => {
+    it('returns immediately with aiStatus=queued, then the worker classifies it', async () => {
       const user = await makeUser();
       const res = await request(app)
         .post('/api/complaints')
@@ -37,12 +38,20 @@ describe('Complaint routes', () => {
         .field('latitude', '28.6139')
         .field('longitude', '77.209');
 
+      // Submit returns before AI runs.
       expect(res.status).toBe(201);
-      expect(res.body.complaint.category).toBe('pothole');
-      expect(res.body.complaint.severity).toBe(4);
+      expect(res.body.complaint.aiStatus).toBe('queued');
       // Public-safe populate: reporter name only, never email.
       expect(res.body.complaint.reportedBy.name).toBeDefined();
       expect(res.body.complaint.reportedBy.email).toBeUndefined();
+
+      // Run the background worker directly.
+      await processComplaint(res.body.complaint._id);
+      const processed = await Complaint.findById(res.body.complaint._id);
+      expect(processed.aiStatus).toBe('done');
+      expect(processed.category).toBe('pothole'); // mocked classifier
+      expect(processed.severity).toBe(4);
+      expect(processed.aiProcessed).toBe(true);
     });
 
     it('validates the body BEFORE uploading to Cloudinary (no orphaned image)', async () => {
@@ -72,14 +81,15 @@ describe('Complaint routes', () => {
       expect(res.status).toBe(400);
     });
 
-    it('flags a nearby same-category report as a duplicate and keeps counts consistent', async () => {
+    it('flags a nearby same-category report as a duplicate (after worker runs) and keeps counts consistent', async () => {
       const first = await makeUser();
       const second = await makeUser();
       await Complaint.create({
         title: 'Original pothole',
         description: 'desc',
         category: 'pothole',
-        status: 'pending',
+        status: 'in_review',
+        aiStatus: 'done',
         location: { type: 'Point', coordinates: [77.209, 28.6139] },
         reportedBy: first._id
       });
@@ -94,7 +104,12 @@ describe('Complaint routes', () => {
         .field('longitude', '77.209');
 
       expect(res.status).toBe(201);
-      expect(res.body.complaint.isDuplicate).toBe(true);
+      // Duplicate detection runs in the background worker, not at submit.
+      expect(res.body.complaint.isDuplicate).toBe(false);
+
+      await processComplaint(res.body.complaint._id);
+      const processed = await Complaint.findById(res.body.complaint._id);
+      expect(processed.isDuplicate).toBe(true);
 
       const parent = await Complaint.findOne({ title: 'Original pothole' });
       expect(parent.upvotes).toBe(parent.upvotedBy.length);

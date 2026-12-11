@@ -118,6 +118,9 @@ const complaintSchema = new mongoose.Schema(
       enum: ['queued', 'processing', 'done', 'failed'],
       default: 'queued'
     },
+    // When true, the AI worker sets the category; when false the citizen chose
+    // a specific category at submit and it must be preserved.
+    autoCategory: { type: Boolean, default: true },
     // Text embedding for similarity-based duplicate detection (excluded from
     // default query payloads — it is large).
     embedding: { type: [Number], default: undefined, select: false },

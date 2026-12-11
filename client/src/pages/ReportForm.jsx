@@ -200,17 +200,11 @@ const ReportForm = () => {
               #{String(success._id).slice(-6).toUpperCase()}
             </span>
           </p>
-          {success.aiProcessed && (
-            <p className="text-sm text-gray-600 mt-2">
-              AI detected this as <strong>{success.category}</strong> with severity{' '}
-              <strong>{success.severity}/5</strong>.
-            </p>
-          )}
-          {success.isDuplicate && (
-            <p className="text-sm text-amber-700 mt-2">
-              We detected a similar nearby complaint and linked yours to it.
-            </p>
-          )}
+          <p className="text-sm text-gray-600 mt-2">
+            🤖 Our AI is analysing your report now — it will categorise it, set a
+            priority, check for duplicates and route it to the right department
+            within a few moments. Open the complaint to follow along.
+          </p>
           <div className="mt-6 flex flex-col sm:flex-row gap-3 justify-center">
             <button
               onClick={() => navigate(`/complaint/${success._id}`)}

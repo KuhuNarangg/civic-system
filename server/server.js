@@ -6,11 +6,15 @@ const app = require('./app');
 const connectDB = require('./config/db');
 const logger = require('./config/logger');
 const { startSlaScheduler } = require('./services/slaService');
+const { startAiScheduler } = require('./services/aiWorker');
 
-// Connect to MongoDB, then start the in-process SLA scheduler. The admin
-// account is created only via the explicit `npm run seed` command.
+// Connect to MongoDB, then start the in-process schedulers (SLA escalation +
+// AI processing sweep). The admin account is created only via `npm run seed`.
 connectDB()
-  .then(() => startSlaScheduler())
+  .then(() => {
+    startSlaScheduler();
+    startAiScheduler();
+  })
   .catch((err) => logger.error({ err }, 'Startup error'));
 
 const PORT = process.env.PORT || 5000;
