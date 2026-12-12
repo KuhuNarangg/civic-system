@@ -4,6 +4,7 @@ import api from '../utils/api';
 import MapView from '../components/MapView';
 import { useGeolocation } from '../hooks/useGeolocation';
 import { compressImage } from '../utils/imageCompressor';
+import { enqueueReport, fileToDataUrl } from '../utils/offlineQueue';
 
 const DRAFT_KEY = 'cr_report_draft';
 
@@ -32,6 +33,7 @@ const ReportForm = () => {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState(null);
+  const [offlineSaved, setOfflineSaved] = useState(false);
   const [draftBanner, setDraftBanner] = useState(false);
   const draftLoadedRef = useRef(false);
 
@@ -162,7 +164,39 @@ const ReportForm = () => {
       return setError('Please select a location on the map');
     }
 
+    // Save the report to the offline queue (used when offline or on network error).
+    const queueOffline = async () => {
+      let image = null;
+      if (imageFile) {
+        image = { dataUrl: await fileToDataUrl(imageFile), name: imageFile.name, type: imageFile.type };
+      }
+      await enqueueReport({
+        title: form.title.trim(),
+        description: form.description.trim(),
+        category: form.category,
+        latitude: marker.lat,
+        longitude: marker.lng,
+        address,
+        image
+      });
+      localStorage.removeItem(DRAFT_KEY);
+      setOfflineSaved(true);
+    };
+
     setSubmitting(true);
+
+    // Offline: queue immediately, replay when back online.
+    if (!navigator.onLine) {
+      try {
+        await queueOffline();
+      } catch {
+        setError('Could not save your report offline. Please try again.');
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     try {
       const formData = new FormData();
       formData.append('title', form.title.trim());
@@ -180,11 +214,48 @@ const ReportForm = () => {
       localStorage.removeItem(DRAFT_KEY);
       setSuccess(data.complaint);
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to submit complaint');
+      // No response → network failure: queue it instead of losing the report.
+      if (!err.response) {
+        try {
+          await queueOffline();
+        } catch {
+          setError('Failed to submit complaint');
+        }
+      } else {
+        setError(err.response?.data?.error || 'Failed to submit complaint');
+      }
     } finally {
       setSubmitting(false);
     }
   };
+
+  if (offlineSaved) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-12">
+        <div className="bg-amber-50 border border-amber-200 rounded-lg p-6 text-center">
+          <div className="w-16 h-16 mx-auto mb-4 bg-amber-500 rounded-full flex items-center justify-center text-white text-3xl">
+            ⏳
+          </div>
+          <h2 className="text-2xl font-bold text-gray-900">Saved offline</h2>
+          <p className="text-gray-700 mt-2">
+            You're offline, so we saved this report on your device. It will be
+            submitted automatically as soon as you're back online.
+          </p>
+          <button
+            onClick={() => {
+              setOfflineSaved(false);
+              setForm({ title: '', description: '', category: 'auto' });
+              setImageFile(null);
+              setImagePreview(null);
+            }}
+            className="mt-6 px-5 py-2 border border-gray-300 rounded-md hover:bg-gray-50"
+          >
+            Report Another
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   if (success) {
     return (

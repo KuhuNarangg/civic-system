@@ -11,6 +11,7 @@ import OfficerDashboard from './pages/OfficerDashboard';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import PrivateRoute from './components/PrivateRoute';
+import OfflineBanner from './components/OfflineBanner';
 
 // Wraps inner-app pages with the semantic <main>. The landing page ("/")
 // provides its own <main id="main">, so it is rendered without this wrapper.
@@ -27,6 +28,7 @@ const App = () => {
   return (
     <div className="min-h-screen flex flex-col">
       {!isLanding && <Navbar />}
+      <OfflineBanner />
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/map" element={<AppPage><MapPage /></AppPage>} />
