@@ -1,10 +1,13 @@
 import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
 import { Logo, Wordmark } from './landing/icons';
+import LanguageSwitcher from './LanguageSwitcher';
 
 // Shared top nav for the inner app pages (the public landing uses its own Header).
 const Navbar = () => {
   const { user, logout } = useAuth();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const isAdmin = user && user.role === 'admin';
   const isStaff = user && (user.role === 'officer' || user.role === 'dept_head');
@@ -35,61 +38,67 @@ const Navbar = () => {
 
           <div className="hidden md:flex items-center gap-2">
             <NavLink to="/map" className={linkClass}>
-              Live map
+              {t('nav.liveMap')}
+            </NavLink>
+            <NavLink to="/dashboard" className={linkClass}>
+              {t('nav.dashboard')}
             </NavLink>
             {user && !isAdmin && (
               <>
                 <NavLink to="/report" className={linkClass}>
-                  Report Issue
+                  {t('nav.report')}
                 </NavLink>
                 <NavLink to="/my-complaints" className={linkClass}>
-                  My Reports
+                  {t('nav.myReports')}
                 </NavLink>
               </>
             )}
             {!user && (
               <NavLink to="/report" className={linkClass}>
-                Report Issue
+                {t('nav.report')}
               </NavLink>
             )}
             {isStaff && (
               <NavLink to="/officer" className={linkClass}>
-                Work Queue
+                {t('nav.workQueue')}
               </NavLink>
             )}
             {isAdmin && (
               <>
                 <NavLink to="/officer" className={linkClass}>
-                  Work Queue
+                  {t('nav.workQueue')}
                 </NavLink>
                 <NavLink to="/admin" className={linkClass}>
-                  Admin Dashboard
+                  {t('nav.adminDashboard')}
                 </NavLink>
                 <NavLink to="/admin/config" className={linkClass}>
-                  Config
+                  {t('nav.config')}
                 </NavLink>
               </>
             )}
           </div>
 
           <div className="flex items-center gap-2">
+            <LanguageSwitcher />
             {user ? (
               <>
-                <span className="hidden sm:inline text-sm text-slate-600">Hi, {user.name}</span>
+                <span className="hidden sm:inline text-sm text-slate-600">
+                  {t('nav.greeting', { name: user.name })}
+                </span>
                 <button
                   onClick={handleLogout}
                   className="px-3 py-1.5 text-sm border border-slate-300 rounded-md hover:bg-slate-50"
                 >
-                  Logout
+                  {t('nav.logout')}
                 </button>
               </>
             ) : (
               <>
                 <Link to="/login" className="px-3 py-1.5 text-sm text-slate-700 hover:bg-teal-tint rounded-md">
-                  Login
+                  {t('nav.login')}
                 </Link>
                 <Link to="/register" className="px-3 py-1.5 text-sm bg-teal text-white rounded-md hover:bg-teal-dark">
-                  Sign Up
+                  {t('nav.signUp')}
                 </Link>
               </>
             )}

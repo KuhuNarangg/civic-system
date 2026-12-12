@@ -1,0 +1,48 @@
+{
+  "nav": {
+    "liveMap": "लाइव मैप",
+    "report": "शिकायत दर्ज करें",
+    "myReports": "मेरी शिकायतें",
+    "workQueue": "कार्य सूची",
+    "adminDashboard": "एडमिन डैशबोर्ड",
+    "config": "सेटिंग्स",
+    "dashboard": "डैशबोर्ड",
+    "login": "लॉगिन",
+    "signUp": "साइन अप",
+    "logout": "लॉगआउट",
+    "greeting": "नमस्ते, {{name}}"
+  },
+  "common": {
+    "loading": "लोड हो रहा है…",
+    "submit": "जमा करें",
+    "cancel": "रद्द करें",
+    "retry": "पुनः प्रयास करें",
+    "language": "भाषा"
+  },
+  "auth": {
+    "email": "ईमेल",
+    "password": "पासवर्ड",
+    "name": "नाम",
+    "loginTitle": "वापसी पर स्वागत है",
+    "registerTitle": "अपना खाता बनाएँ",
+    "loginCta": "लॉगिन करें",
+    "registerCta": "साइन अप करें"
+  },
+  "report": {
+    "title": "नागरिक समस्या दर्ज करें",
+    "subtitle": "समस्या बताएँ, उसका स्थान चिह्नित करें और हो सके तो फ़ोटो जोड़ें।",
+    "fieldTitle": "शीर्षक",
+    "fieldDescription": "विवरण",
+    "fieldCategory": "श्रेणी",
+    "fieldPhoto": "फ़ोटो (वैकल्पिक)",
+    "fieldLocation": "स्थान",
+    "useGps": "मेरा GPS उपयोग करें",
+    "dictate": "बोलकर लिखें",
+    "listening": "सुन रहा है…",
+    "submit": "शिकायत जमा करें",
+    "submitting": "जमा हो रहा है…",
+    "successTitle": "शिकायत दर्ज हो गई!",
+    "offlineTitle": "ऑफ़लाइन सहेजा गया",
+    "reportAnother": "एक और शिकायत दर्ज करें"
+  }
+}

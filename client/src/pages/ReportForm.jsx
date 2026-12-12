@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import api from '../utils/api';
 import MapView from '../components/MapView';
 import { useGeolocation } from '../hooks/useGeolocation';
@@ -19,6 +20,7 @@ const CATEGORY_OPTIONS = [
 
 const ReportForm = () => {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { getLocation, loading: gpsLoading } = useGeolocation();
 
   const [form, setForm] = useState({
@@ -264,7 +266,7 @@ const ReportForm = () => {
           <div className="w-16 h-16 mx-auto mb-4 bg-green-500 rounded-full flex items-center justify-center text-white text-3xl">
             ✓
           </div>
-          <h2 className="text-2xl font-bold text-gray-900">Complaint Submitted!</h2>
+          <h2 className="text-2xl font-bold text-gray-900">{t('report.successTitle')}</h2>
           <p className="text-gray-700 mt-2">
             Your complaint ID is{' '}
             <span className="font-mono font-semibold">
@@ -302,10 +304,8 @@ const ReportForm = () => {
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-8">
-      <h1 className="text-2xl font-bold text-gray-900">Report a Civic Issue</h1>
-      <p className="text-gray-500 text-sm mt-1">
-        Describe the issue, mark its location and add a photo if you can.
-      </p>
+      <h1 className="text-2xl font-bold text-gray-900">{t('report.title')}</h1>
+      <p className="text-gray-500 text-sm mt-1">{t('report.subtitle')}</p>
 
       {draftBanner && (
         <div className="mt-4 p-3 bg-amber-50 border border-amber-200 rounded flex items-center justify-between gap-2">
@@ -439,7 +439,7 @@ const ReportForm = () => {
             disabled={submitting}
             className="w-full sm:w-auto px-6 py-2.5 bg-brand-600 text-white rounded-md font-medium hover:bg-brand-700 disabled:opacity-50"
           >
-            {submitting ? 'Submitting…' : 'Submit Complaint'}
+            {submitting ? t('report.submitting') : t('report.submit')}
           </button>
         </div>
       </form>

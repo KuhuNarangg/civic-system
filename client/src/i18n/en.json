@@ -1,0 +1,48 @@
+{
+  "nav": {
+    "liveMap": "Live map",
+    "report": "Report Issue",
+    "myReports": "My Reports",
+    "workQueue": "Work Queue",
+    "adminDashboard": "Admin Dashboard",
+    "config": "Config",
+    "dashboard": "Dashboard",
+    "login": "Login",
+    "signUp": "Sign Up",
+    "logout": "Logout",
+    "greeting": "Hi, {{name}}"
+  },
+  "common": {
+    "loading": "Loading…",
+    "submit": "Submit",
+    "cancel": "Cancel",
+    "retry": "Retry",
+    "language": "Language"
+  },
+  "auth": {
+    "email": "Email",
+    "password": "Password",
+    "name": "Name",
+    "loginTitle": "Welcome back",
+    "registerTitle": "Create your account",
+    "loginCta": "Log in",
+    "registerCta": "Sign up"
+  },
+  "report": {
+    "title": "Report a Civic Issue",
+    "subtitle": "Describe the issue, mark its location and add a photo if you can.",
+    "fieldTitle": "Title",
+    "fieldDescription": "Description",
+    "fieldCategory": "Category",
+    "fieldPhoto": "Photo (optional)",
+    "fieldLocation": "Location",
+    "useGps": "Use my GPS",
+    "dictate": "Dictate",
+    "listening": "Listening…",
+    "submit": "Submit Complaint",
+    "submitting": "Submitting…",
+    "successTitle": "Complaint Submitted!",
+    "offlineTitle": "Saved offline",
+    "reportAnother": "Report Another"
+  }
+}
