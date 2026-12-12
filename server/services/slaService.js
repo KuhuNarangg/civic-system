@@ -48,6 +48,7 @@ const runSlaSweep = async (now = Date.now()) => {
   // Required lazily to avoid a model/service require cycle at load time.
   const Complaint = require('../models/Complaint');
   const { writeAudit } = require('./auditService');
+  const { emitComplaintUpdate } = require('../socket');
   const nowDate = new Date(now);
 
   let escalated = 0;
@@ -77,6 +78,7 @@ const runSlaSweep = async (now = Date.now()) => {
       toStatus: 'escalated',
       note: 'Auto-escalation'
     });
+    emitComplaintUpdate(c);
     escalated += 1;
   }
 
@@ -102,6 +104,7 @@ const runSlaSweep = async (now = Date.now()) => {
       toStatus: 'resolved',
       note: 'Auto-resolution'
     });
+    emitComplaintUpdate(c);
     autoResolved += 1;
   }
 

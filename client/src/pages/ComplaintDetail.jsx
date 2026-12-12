@@ -5,6 +5,7 @@ import StatusBadge from '../components/StatusBadge';
 import StatusTimeline from '../components/StatusTimeline';
 import MapView from '../components/MapView';
 import { useAuth } from '../context/AuthContext';
+import { useComplaintSocket } from '../hooks/useComplaintSocket';
 
 const CATEGORY_LABEL = {
   pothole: 'Pothole',
@@ -21,6 +22,7 @@ const ComplaintDetail = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [upvoting, setUpvoting] = useState(false);
+  const [liveUpdated, setLiveUpdated] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -39,6 +41,18 @@ const ComplaintDetail = () => {
       cancelled = true;
     };
   }, [id]);
+
+  // Live status updates via Socket.io: re-fetch to refresh status + timeline.
+  useComplaintSocket(id, async () => {
+    try {
+      const { data } = await api.get(`/complaints/${id}`);
+      setComplaint(data.complaint);
+      setLiveUpdated(true);
+      setTimeout(() => setLiveUpdated(false), 4000);
+    } catch {
+      /* ignore transient refresh errors */
+    }
+  });
 
   const handleUpvote = async () => {
     if (!user) {
@@ -112,6 +126,15 @@ const ComplaintDetail = () => {
       <Link to="/" className="text-sm text-brand-600 hover:underline">
         ← Back to map
       </Link>
+
+      {liveUpdated && (
+        <div
+          role="status"
+          className="mt-3 p-2 bg-blue-50 border border-blue-200 text-blue-800 rounded text-sm"
+        >
+          🔄 This complaint was just updated.
+        </div>
+      )}
 
       {/* Image */}
       {complaint.imageUrl ? (

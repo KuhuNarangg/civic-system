@@ -1,3 +1,4 @@
+const http = require('http');
 const dotenv = require('dotenv');
 
 dotenv.config();
@@ -5,6 +6,7 @@ dotenv.config();
 const app = require('./app');
 const connectDB = require('./config/db');
 const logger = require('./config/logger');
+const { initSocket } = require('./socket');
 const { startSlaScheduler } = require('./services/slaService');
 const { startAiScheduler } = require('./services/aiWorker');
 
@@ -17,7 +19,11 @@ connectDB()
   })
   .catch((err) => logger.error({ err }, 'Startup error'));
 
+// Wrap the Express app in an HTTP server so Socket.io can share the port.
+const server = http.createServer(app);
+initSocket(server);
+
 const PORT = process.env.PORT || 5000;
-app.listen(PORT, () => {
+server.listen(PORT, () => {
   logger.info(`Server running on port ${PORT}`);
 });

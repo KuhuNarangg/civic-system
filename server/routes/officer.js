@@ -8,6 +8,7 @@ const { assertTransition } = require('../services/stateMachine');
 const { isOverdue, VERIFICATION_WINDOW_HOURS, ACTIVE_STATUSES } = require('../services/slaService');
 const { writeAudit } = require('../services/auditService');
 const { compareResolution } = require('../services/aiService');
+const { emitComplaintUpdate } = require('../socket');
 const { idParams, officerStatusUpdate, officerQueueQuery } = require('../validators');
 const logger = require('../config/logger');
 
@@ -131,6 +132,7 @@ router.patch(
         note,
         meta: { by: req.user.role }
       });
+      emitComplaintUpdate(complaint);
 
       res.json({ complaint });
     } catch (err) {
@@ -186,6 +188,8 @@ router.post(
         toStatus: 'pending_verification',
         meta: { proofImageUrl: proofUrl }
       });
+
+      emitComplaintUpdate(complaint);
 
       // AI before/after comparison (non-blocking) when an original photo exists.
       if (complaint.imageUrl) {

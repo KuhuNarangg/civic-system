@@ -18,6 +18,7 @@ const {
 const { sendStatusUpdateEmail } = require('../services/emailService');
 const { assertTransition } = require('../services/stateMachine');
 const { writeAudit } = require('../services/auditService');
+const { emitComplaintUpdate } = require('../socket');
 const logger = require('../config/logger');
 
 const router = express.Router();
@@ -150,6 +151,7 @@ router.patch(
         note,
         meta: { by: 'admin' }
       });
+      emitComplaintUpdate(complaint);
 
       // Fire-and-forget email
       if (complaint.reportedBy && complaint.reportedBy.email) {

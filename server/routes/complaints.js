@@ -10,6 +10,7 @@ const { reverseGeocode } = require('../services/geocodeService');
 const { processComplaint } = require('../services/aiWorker');
 const { assertTransition } = require('../services/stateMachine');
 const { writeAudit } = require('../services/auditService');
+const { emitComplaintUpdate } = require('../socket');
 const { createComplaint, listComplaintsQuery, idParams, verifyComplaint } = require('../validators');
 
 const router = express.Router();
@@ -244,6 +245,7 @@ router.post(
         toStatus: to,
         note
       });
+      emitComplaintUpdate(complaint);
 
       res.json({ complaint });
     } catch (err) {
