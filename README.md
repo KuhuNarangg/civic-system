@@ -589,15 +589,20 @@ The CI pipeline runs lint, tests and build on every push and pull request.
 
 ### 📱 Phase 4 — Accessibility, Realtime & Polish *(Weeks 9–10)*
 **Goal:** inclusive, modern user experience.
-- [ ] PWA: installable, **offline reporting** with background sync
-- [ ] Socket.io live status updates + Web Push notifications
-- [ ] i18n: English + Hindi (+ one regional language)
-- [ ] Voice-based reporting (Web Speech API)
-- [ ] Public transparency dashboard
-- [ ] Civic points / leaderboard
-- [ ] Accessibility pass (WCAG AA, keyboard navigation, contrast)
+- [x] PWA: installable, **offline reporting** (IndexedDB queue replayed on reconnect)
+- [x] Socket.io live status updates *(Web Push deferred — VAPID env stubbed)*
+- [x] i18n: English + Hindi (language switcher; key screens, extensible)
+- [x] Voice-based reporting (Web Speech API)
+- [x] Public transparency dashboard
+- [x] Civic points / leaderboard
+- [x] Accessibility pass (skip link, ARIA labels, `<html lang>`, keyboard focus)
 
 **Deliverable:** Lighthouse PWA ✅, usable on a slow 3G connection.
+
+> Phase 4 scope notes: realtime is Socket.io-only (Web Push is a documented
+> stub); offline reporting uses an IndexedDB queue (not Workbox background-sync);
+> i18n covers navigation/report/auth on en+hi and extends via the JSON bundles;
+> add 192/512 PNG icons under `client/public` for full install criteria.
 
 ### 🎓 Phase 5 — Evaluation, Documentation & Launch *(Weeks 11–12)*
 **Goal:** submission-ready final-year project.

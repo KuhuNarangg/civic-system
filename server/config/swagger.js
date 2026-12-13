@@ -117,6 +117,14 @@ const swaggerSpec = {
         responses: { 200: { description: 'OK' } }
       }
     },
+    '/analytics/leaderboard': {
+      get: {
+        tags: ['Analytics'],
+        summary: 'Civic-points leaderboard — top citizens (public)',
+        parameters: [{ name: 'limit', in: 'query', schema: { type: 'integer', default: 10 } }],
+        responses: { 200: { description: 'OK' } }
+      }
+    },
     '/analytics/departments': {
       get: {
         tags: ['Analytics'],

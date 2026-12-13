@@ -28,6 +28,12 @@ const App = () => {
 
   return (
     <div className="min-h-screen flex flex-col">
+      <a
+        href="#main"
+        className="sr-only focus:not-sr-only focus:absolute focus:z-[2000] focus:top-2 focus:left-2 focus:bg-white focus:text-slate-900 focus:px-4 focus:py-2 focus:rounded focus:shadow-lg"
+      >
+        Skip to content
+      </a>
       {!isLanding && <Navbar />}
       <OfflineBanner />
       <Routes>
