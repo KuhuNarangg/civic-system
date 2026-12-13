@@ -83,7 +83,8 @@ const run = async () => {
     const staff = [
       { name: 'Demo Dept Head', email: 'head@demo.gov', role: 'dept_head', department: deptDocs.ROADS._id, wards: [wardDocs['WARD-A']._id, wardDocs['WARD-B']._id, wardDocs['WARD-C']._id] },
       { name: 'Demo Officer (Roads, Ward 1)', email: 'officer1@demo.gov', role: 'officer', department: deptDocs.ROADS._id, wards: [wardDocs['WARD-A']._id] },
-      { name: 'Demo Officer (Sanitation, Ward 2)', email: 'officer2@demo.gov', role: 'officer', department: deptDocs.SANITATION._id, wards: [wardDocs['WARD-B']._id] }
+      { name: 'Demo Officer (Sanitation, Ward 2)', email: 'officer2@demo.gov', role: 'officer', department: deptDocs.SANITATION._id, wards: [wardDocs['WARD-B']._id] },
+      { name: 'Demo Citizen', email: 'citizen@demo.gov', role: 'citizen' }
     ];
 
     for (const s of staff) {
