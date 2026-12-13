@@ -168,4 +168,38 @@ const publicSummary = async () => {
   };
 };
 
-module.exports = { haversine, dbscan, getHotspots, departmentPerformance, publicSummary };
+// Civic-points leaderboard: 10 points per report + 20 per resolved report.
+// Citizens only.
+const leaderboard = async (limit = 10) =>
+  Complaint.aggregate([
+    {
+      $group: {
+        _id: '$reportedBy',
+        total: { $sum: 1 },
+        resolved: { $sum: { $cond: [{ $eq: ['$status', 'resolved'] }, 1, 0] } }
+      }
+    },
+    { $lookup: { from: 'users', localField: '_id', foreignField: '_id', as: 'user' } },
+    { $unwind: '$user' },
+    { $match: { 'user.role': 'citizen' } },
+    {
+      $project: {
+        _id: 0,
+        name: '$user.name',
+        total: 1,
+        resolved: 1,
+        points: { $add: [{ $multiply: ['$total', 10] }, { $multiply: ['$resolved', 20] }] }
+      }
+    },
+    { $sort: { points: -1, total: -1 } },
+    { $limit: limit }
+  ]);
+
+module.exports = {
+  haversine,
+  dbscan,
+  getHotspots,
+  departmentPerformance,
+  publicSummary,
+  leaderboard
+};

@@ -8,6 +8,7 @@ import MyComplaints from './pages/MyComplaints';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminConfig from './pages/AdminConfig';
 import OfficerDashboard from './pages/OfficerDashboard';
+import PublicDashboard from './pages/PublicDashboard';
 import Login from './pages/Login';
 import Register from './pages/Register';
 import PrivateRoute from './components/PrivateRoute';
@@ -32,6 +33,7 @@ const App = () => {
       <Routes>
         <Route path="/" element={<Landing />} />
         <Route path="/map" element={<AppPage><MapPage /></AppPage>} />
+        <Route path="/dashboard" element={<AppPage><PublicDashboard /></AppPage>} />
         <Route path="/login" element={<AppPage><Login /></AppPage>} />
         <Route path="/register" element={<AppPage><Register /></AppPage>} />
         <Route path="/complaint/:id" element={<AppPage><ComplaintDetail /></AppPage>} />

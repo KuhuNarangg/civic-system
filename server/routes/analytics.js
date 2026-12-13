@@ -1,7 +1,12 @@
 const express = require('express');
 const auth = require('../middleware/auth');
 const { requireRole } = require('../middleware/roles');
-const { getHotspots, departmentPerformance, publicSummary } = require('../services/analyticsService');
+const {
+  getHotspots,
+  departmentPerformance,
+  publicSummary,
+  leaderboard
+} = require('../services/analyticsService');
 
 const router = express.Router();
 
@@ -29,6 +34,16 @@ router.get('/hotspots', async (req, res, next) => {
 router.get('/public', async (req, res, next) => {
   try {
     res.json(await publicSummary());
+  } catch (err) {
+    next(err);
+  }
+});
+
+// GET /api/analytics/leaderboard - top citizens by civic points (public)
+router.get('/leaderboard', async (req, res, next) => {
+  try {
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 10));
+    res.json({ leaderboard: await leaderboard(limit) });
   } catch (err) {
     next(err);
   }

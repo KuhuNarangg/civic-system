@@ -90,4 +90,30 @@ describe('Analytics routes', () => {
       expect(res.status).toBe(403);
     });
   });
+
+  describe('GET /api/analytics/leaderboard', () => {
+    it('ranks citizens by civic points (10/report + 20/resolved), public', async () => {
+      const top = await makeUser();
+      const other = await makeUser();
+      // top: 2 reports, 1 resolved → 2*10 + 1*20 = 40
+      await seed(top, { status: 'resolved' });
+      await seed(top, { status: 'pending' });
+      // other: 1 report, 0 resolved → 10
+      await seed(other, { status: 'pending' });
+
+      const res = await request(app).get('/api/analytics/leaderboard');
+      expect(res.status).toBe(200);
+      expect(res.body.leaderboard[0].points).toBe(40);
+      expect(res.body.leaderboard[0].total).toBe(2);
+      expect(res.body.leaderboard[0].resolved).toBe(1);
+      expect(res.body.leaderboard[1].points).toBe(10);
+    });
+
+    it('excludes staff/admin accounts', async () => {
+      const officer = await makeUser({ role: 'officer' });
+      await seed(officer, { status: 'pending' });
+      const res = await request(app).get('/api/analytics/leaderboard');
+      expect(res.body.leaderboard).toHaveLength(0);
+    });
+  });
 });
