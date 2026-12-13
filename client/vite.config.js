@@ -55,5 +55,18 @@ export default defineConfig({
         ws: true
       }
     }
+  },
+  // Vitest config (consumed by `npm test`; ignored by the dev/build server).
+  test: {
+    globals: true,
+    environment: 'jsdom',
+    setupFiles: './src/test/setup.js',
+    css: true,
+    coverage: {
+      provider: 'v8',
+      reportsDirectory: './coverage',
+      include: ['src/**/*.{js,jsx}'],
+      exclude: ['src/main.jsx', 'src/**/*.test.{js,jsx}', 'src/test/**']
+    }
   }
 });
