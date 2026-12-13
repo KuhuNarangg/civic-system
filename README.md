@@ -471,27 +471,31 @@ Full interactive docs: **`/api/docs`** (Swagger UI) *(planned)*
 ## 🧪 Testing
 
 ```bash
-# Backend: unit + integration (in-memory MongoDB)
+# Backend: unit + integration (in-memory MongoDB), ~85% line coverage
 cd server && npm test
+cd server && npm run lint
 
-# Frontend: components
-cd client && npm test
+# End-to-end (Playwright) — boots API + client; needs a local MongoDB
+cd e2e && npm install && npx playwright install chromium && npx playwright test
 
-# End-to-end: citizen reports → officer resolves → citizen verifies
-npx playwright test
+# Load test (needs the k6 binary + a running API)
+k6 run load/submit-complaint.js
 
-# Load test
-k6 run tests/load/submit-complaint.js
+# AI evaluation (needs GEMINI_API_KEY + a labelled dataset)
+cd server && npm run evaluate
 ```
 
-| Suite | Covers |
-| --- | --- |
-| Unit | AI response parsing, state machine, SLA calculator, duplicate scoring |
-| Integration | Every API route, including auth, RBAC and validation error cases |
-| E2E | Full complaint lifecycle across three roles |
-| Load | Submission + listing throughput, p95 latency |
+| Suite | Tool | Covers |
+| --- | --- | --- |
+| Unit | Jest | state machine, SLA math, duplicate scoring, perceptual hash, metrics |
+| Integration | Jest + Supertest + mongodb-memory-server | auth, complaints, admin, officer, verify, analytics, RBAC, validation |
+| E2E | Playwright | register/login, report submission, public dashboard, RBAC redirects |
+| Load | k6 | list + submit throughput, p95 latency, error rate |
 
-The CI pipeline runs lint, tests and build on every push and pull request.
+The CI pipeline runs lint, backend tests, the client build **and the Playwright
+E2E suite** (with a MongoDB service) on every push and pull request. Full
+project report, UML, architecture, deployment checklist and the usability (SUS)
+template live in [`/docs`](docs/).
 
 ---
 
@@ -606,14 +610,20 @@ The CI pipeline runs lint, tests and build on every push and pull request.
 
 ### 🎓 Phase 5 — Evaluation, Documentation & Launch *(Weeks 11–12)*
 **Goal:** submission-ready final-year project.
-- [ ] Playwright E2E tests + k6 load test
-- [ ] Usability study (SUS questionnaire, 15–20 users)
-- [ ] Project report: abstract, literature survey, SRS, UML (use-case, class, sequence, activity, ER), implementation, testing, results, conclusion
-- [ ] Architecture diagrams in `/docs`
-- [ ] 3–5 minute demo video + screenshots/GIFs in README
-- [ ] Final production deployment with demo accounts for each role
+- [x] Playwright E2E tests + k6 load test ([`e2e/`](e2e/), [`load/`](load/))
+- [x] Usability study template (SUS questionnaire + scoring) — [`docs/usability-sus.md`](docs/usability-sus.md) *(run with 15–20 users)*
+- [x] Project report: abstract, literature survey, SRS, UML (use-case, class, sequence, activity, ER), implementation, testing, results, conclusion — [`docs/report.md`](docs/report.md)
+- [x] Architecture diagrams in [`/docs`](docs/architecture.md)
+- [x] Demo-video script + screenshot checklist — [`docs/demo-script.md`](docs/demo-script.md) *(record the video)*
+- [x] Deployment checklist + per-role demo accounts — [`docs/deployment.md`](docs/deployment.md) *(run the actual deploy)*
 
 **Deliverable:** report, slides, demo video, live link.
+
+> Phase 5 scope notes: the E2E suite + CI job, k6 load script, full report/UML,
+> architecture & deployment docs and the SUS template are delivered. The three
+> inherently-manual items — running the usability study with real users,
+> recording the demo video, and performing the production deploy — ship as
+> ready-to-run templates/checklists.
 
 ### 📅 Timeline
 
@@ -650,15 +660,17 @@ gantt
 
 ## 🖼️ Screenshots
 
-> Add these under `docs/screenshots/`.
+> Capture these and drop them under [`docs/screenshots/`](docs/screenshots/)
+> (see its README for the full list). The [demo script](docs/demo-script.md)
+> walks through each shot.
 
-| Citizen — Report | Live Map | Complaint Timeline |
+| Citizen — Report | Live Map + Hotspots | Complaint Timeline |
 | :---: | :---: | :---: |
 | _report.png_ | _map.png_ | _detail.png_ |
 
-| Admin Dashboard | Officer Queue | Hotspot Heatmap |
+| Admin Dashboard | Officer Queue | Public Dashboard |
 | :---: | :---: | :---: |
-| _admin.png_ | _officer.png_ | _heatmap.png_ |
+| _admin.png_ | _officer-queue.png_ | _dashboard.png_ |
 
 ---
 
