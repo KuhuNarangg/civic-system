@@ -22,14 +22,15 @@ app.set('trust proxy', 1);
 // Structured request logging (silent under NODE_ENV=test)
 app.use(pinoHttp({ logger }));
 
-// Security headers. The CSP is relaxed just enough for the Swagger UI at
-// /api/docs (which uses inline init script/styles) to render.
+// Security headers. Inline scripts are disallowed application-wide; the Swagger
+// UI at /api/docs needs an inline init script, so it gets a narrowly-scoped CSP
+// relaxation at its own mount point (see below) rather than opening up globally.
 app.use(
   helmet({
     contentSecurityPolicy: {
       directives: {
         defaultSrc: ["'self'"],
-        scriptSrc: ["'self'", "'unsafe-inline'"],
+        scriptSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'", 'https:'],
         imgSrc: ["'self'", 'data:', 'https:'],
         connectSrc: ["'self'"]
@@ -99,8 +100,18 @@ app.get('/api/health', (req, res) => {
   res.json({ status: 'healthy', uptime: process.uptime() });
 });
 
-// Interactive API docs
-app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerSpec));
+// Interactive API docs. Swagger UI boots from an inline init script, so relax
+// scriptSrc for this route only — the global CSP above stays strict everywhere else.
+const docsCsp = helmet.contentSecurityPolicy({
+  directives: {
+    defaultSrc: ["'self'"],
+    scriptSrc: ["'self'", "'unsafe-inline'"],
+    styleSrc: ["'self'", "'unsafe-inline'", 'https:'],
+    imgSrc: ["'self'", 'data:', 'https:'],
+    connectSrc: ["'self'"]
+  }
+});
+app.use('/api/docs', docsCsp, swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.get('/api/docs.json', (req, res) => res.json(swaggerSpec));
 
 // Routes
