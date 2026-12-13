@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../utils/api';
 import MapView from '../components/MapView';
 import { useGeolocation } from '../hooks/useGeolocation';
+import { useSpeechRecognition } from '../hooks/useSpeechRecognition';
 import { compressImage } from '../utils/imageCompressor';
 import { enqueueReport, fileToDataUrl } from '../utils/offlineQueue';
 
@@ -20,8 +21,11 @@ const CATEGORY_OPTIONS = [
 
 const ReportForm = () => {
   const navigate = useNavigate();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { getLocation, loading: gpsLoading } = useGeolocation();
+  const voiceLang = i18n.resolvedLanguage === 'hi' ? 'hi-IN' : 'en-IN';
+  const { supported: voiceSupported, listening, start: startDictation, stop: stopDictation } =
+    useSpeechRecognition(voiceLang);
 
   const [form, setForm] = useState({
     title: '',
@@ -153,6 +157,19 @@ const ReportForm = () => {
       setImageFile(file); // fallback to original
       setImagePreview(URL.createObjectURL(file));
     }
+  };
+
+  const handleDictate = () => {
+    if (listening) {
+      stopDictation();
+      return;
+    }
+    startDictation((text) => {
+      setForm((f) => ({
+        ...f,
+        description: f.description ? `${f.description} ${text}` : text
+      }));
+    });
   };
 
   const handleSubmit = async (e) => {
@@ -352,9 +369,26 @@ const ReportForm = () => {
         </div>
 
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-1">
-            Description *
-          </label>
+          <div className="flex items-center justify-between mb-1">
+            <label className="block text-sm font-medium text-gray-700">
+              {t('report.fieldDescription')} *
+            </label>
+            {voiceSupported && (
+              <button
+                type="button"
+                onClick={handleDictate}
+                aria-label={t('report.dictate')}
+                aria-pressed={listening}
+                className={`text-xs px-2 py-1 rounded border flex items-center gap-1 ${
+                  listening
+                    ? 'bg-red-50 border-red-300 text-red-700'
+                    : 'border-gray-300 text-gray-700 hover:bg-gray-50'
+                }`}
+              >
+                🎤 {listening ? t('report.listening') : t('report.dictate')}
+              </button>
+            )}
+          </div>
           <textarea
             rows={4}
             value={form.description}
